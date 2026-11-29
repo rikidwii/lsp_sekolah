@@ -15,6 +15,9 @@ use App\Http\Controllers\Asesi\SertifikatController;
 use App\Http\Controllers\Asesor\AsesorDashboardController;
 use App\Http\Controllers\Asesor\JadwalAsesmenController;
 use App\Http\Controllers\Asesi\ProfilController;
+use App\Http\Controllers\Asesor\PenilaianController;
+use App\Http\Controllers\Asesor\RiwayatPenilaianController;
+use App\Http\Controllers\Asesor\ProfilAsesorController;
 
 Route::name('guest.')->group(function () {
     Route::get('/', fn () => view('guest.index'))->name('index');
@@ -51,6 +54,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/daftar-asesi', [AsesiController::class, 'index'])->name('asesi.index');
         Route::get('/jadwal', [JadwalAsesmenController::class, 'index'])->name('jadwal.index');
         Route::get('/jadwal/export', [JadwalAsesmenController::class, 'export'])->name('jadwal.export');
+        Route::get('/daftar-asesi/{pendaftaran}/nilai', [PenilaianController::class, 'show'])->name('penilaian.show');
+        Route::post('/daftar-asesi/{pendaftaran}/nilai', [PenilaianController::class, 'store'])->name('penilaian.store');
+        Route::delete('/daftar-asesi/penilaian/bukti/{detailId}', [PenilaianController::class, 'destroyBukti'])->name('penilaian.bukti.destroy');
+        Route::get('/riwayat-penilaian', [RiwayatPenilaianController::class, 'index'])->name('riwayat.index');
+        Route::get('/riwayat-penilaian/export', [RiwayatPenilaianController::class, 'export'])->name('riwayat.export');
+        Route::get('/riwayat-penilaian/{penilaian}/unduh', [RiwayatPenilaianController::class, 'unduh'])->name('riwayat.unduh');
+        Route::get('/profil', [ProfilAsesorController::class, 'index'])->name('profil.index');
+        Route::put('/profil', [ProfilAsesorController::class, 'update'])->name('profil.update');
+        Route::put('/profil/password', [ProfilAsesorController::class, 'updatePassword'])->name('profil.password');
+        Route::delete('/profil/foto', [ProfilAsesorController::class, 'destroyFoto'])->name('profil.foto.destroy');
+        Route::post('/profil/sinkron-bnsp', [ProfilAsesorController::class, 'syncBnsp'])->name('profil.sync');
+        Route::post('/profil/kompetensi', [ProfilAsesorController::class, 'storeKompetensi'])->name('profil.kompetensi.store');
+        Route::delete('/profil/kompetensi/{kompetensi}', [ProfilAsesorController::class, 'destroyKompetensi'])->name('profil.kompetensi.destroy');
     });
 
     Route::middleware('role:asesi')->prefix('asesi')->name('asesi.')->group(function () {

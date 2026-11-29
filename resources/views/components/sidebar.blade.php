@@ -78,16 +78,17 @@
             </div>
 
             @if ($user->isAsesor())
-                <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-100 text-sm">
+                <a href="{{ route('asesor.profil.index') }}"
+                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl border transition text-sm {{ request()->routeIs('asesor.profil.*') ? 'border-emerald-300 bg-emerald-50/70' : 'border-slate-100 hover:bg-slate-50' }}">
                     <span class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-semibold text-xs">
                         {{ collect(explode(' ', $user->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') }}
                     </span>
-                    <div class="flex-1">
-                        <p class="font-medium text-slate-800 leading-tight">{{ $user->name }}</p>
-                        <p class="text-slate-400 text-xs">{{ $user->asesorProfile?->no_registrasi_bnsp ?? '-' }}</p>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-medium text-slate-800 leading-tight truncate">{{ $user->name }}</p>
+                        <p class="text-slate-400 text-xs truncate">{{ $user->asesorProfile?->no_registrasi_bnsp ?? '-' }}</p>
                     </div>
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                </div>
+                </a>
             @endif
         @endif
 @if (auth()->check() && auth()->user()->role === 'asesi')

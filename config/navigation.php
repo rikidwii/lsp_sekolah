@@ -15,7 +15,7 @@ return [
         ['label' => 'Dashboard', 'route' => 'asesor.dashboard.index', 'icon' => 'grid'],
         ['label' => 'Daftar Asesi', 'route' => 'asesor.asesi.index', 'icon' => 'users', 'dynamic_badge' => 'total_asesi'],
         ['label' => 'Jadwal Asesmen', 'route' => 'asesor.jadwal.index', 'params' => ['title' => 'Jadwal Asesmen'], 'icon' => 'calendar', 'dot' => true],
-        ['label' => 'Riwayat Penilaian', 'route' => 'placeholder', 'params' => ['title' => 'Riwayat Penilaian'], 'icon' => 'clipboard'],
+        ['label' => 'Riwayat Penilaian', 'route' => 'asesor.riwayat.index', 'params' => ['title' => 'Riwayat Penilaian'], 'icon' => 'clipboard'],
     ],
 
     'asesi' => [

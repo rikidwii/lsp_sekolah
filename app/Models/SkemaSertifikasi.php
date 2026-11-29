@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SkemaSertifikasi extends Model
 {
@@ -26,5 +27,9 @@ class SkemaSertifikasi extends Model
     public function pembuat(): BelongsTo
     {
         return $this->belongsTo(User::class, 'dibuat_oleh');
+    }
+    public function unitKompetensi(): HasMany
+    {
+        return $this->hasMany(UnitKompetensi::class, 'skema_id');
     }
 }
