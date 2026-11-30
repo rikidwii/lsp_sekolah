@@ -1,7 +1,7 @@
 {{-- resources/views/asesi/sertifikat/index.blade.php  (FILE BARU, halaman "Sertifikat Saya")
   DATA dari SertifikatController@index:
   $sertifikat : koleksi objek -> id, kode, nama, jenis, nomor, nama_pemilik, tanggal_terbit, berlaku_sampai (Carbon|string),
-                aktif (bool), tipe_berkas (pdf|image|null), lihat_url, download_url, url_verifikasi (opsional), demo (bool)
+                aktif (bool), tipe_berkas (pdf|image|null), lihat_url, download_url, demo (bool)
   $namaLsp, $sinkronisasi : string
 --}}
 @php
@@ -192,7 +192,7 @@
                 <div class="grid grid-cols-[1fr_1fr_auto] gap-2.5 border-t border-slate-100 bg-slate-50/50 p-4 sm:px-5">
                     <button type="button" data-lihat-btn class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] font-semibold text-slate-800 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 cursor-pointer"><svg class="w-4 h-4 text-[#095446]" {!! $a !!}>{!! $ic['eye'] !!}</svg>Lihat Detail</button>
                     <a data-dl @if ($demo) data-demo="1" href="#" @else href="{{ $s->download_url }}" download @endif class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0b5a49] to-teal-700 px-3 py-2.5 text-[13px] font-semibold text-white shadow-xs transition-all hover:from-[#074237] hover:to-teal-800"><svg class="w-4 h-4" {!! $a !!}>{!! $ic['down'] !!}</svg>{{ $tipe === 'image' ? 'Unduh Gambar' : 'Unduh PDF' }}</a>
-                    <button type="button" data-share data-title="Sertifikat {{ $s->nama }}" data-text="Sertifikat kompetensi {{ $s->nama }} (No. {{ $s->nomor }}) atas nama {{ $s->nama_pemilik }}" data-url="{{ $s->url_verifikasi ?? '' }}" aria-label="Bagikan sertifikat" class="grid h-[42px] w-[42px] place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-cyan-300 hover:bg-cyan-50/60 hover:text-cyan-800 cursor-pointer"><svg class="w-4 h-4" {!! $a !!}>{!! $ic['share'] !!}</svg></button>
+                    <button type="button" data-share data-title="Sertifikat {{ $s->nama }}" data-text="Sertifikat kompetensi {{ $s->nama }} (No. {{ $s->nomor }}) atas nama {{ $s->nama_pemilik }}" aria-label="Bagikan sertifikat" class="grid h-[42px] w-[42px] place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-cyan-300 hover:bg-cyan-50/60 hover:text-cyan-800 cursor-pointer"><svg class="w-4 h-4" {!! $a !!}>{!! $ic['share'] !!}</svg></button>
                 </div>
             </article>
         @endforeach

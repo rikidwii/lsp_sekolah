@@ -8,6 +8,8 @@
   $kategori    : array nama kategori untuk filter chip
   $kelasList   : array pilihan Kelas/Jurusan
   $urlSimpan   : URL POST submit (opsional)  | $urlBatal : URL tombol Batal (opsional)
+  $profil      : (opsional) objek data diri untuk prefill: nama, nisn, kelas_jurusan, asal_sekolah, email, no_hp, alamat
+  $dipilih     : (opsional) kode skema yang dipilih lebih dulu (dari ?skema= atau old input)
 --}}
 @php
     // ===================== DATA DUMMY =====================
@@ -21,6 +23,8 @@
     if ($daftarSkema instanceof \Illuminate\Support\Collection) {
         $daftarSkema = $daftarSkema->reject(fn ($x) => in_array($x->status ?? 'tersedia', ['segera', 'nonaktif', 'draft'], true))->values();
     }
+    $profil ??= (object) [];
+    $dipilih ??= request('skema');
     $kategori ??= collect($daftarSkema)->pluck('kategori')->unique()->values()->all();
     $kelasList ??= ['X RPL', 'XI RPL', 'XII RPL 1', 'XII RPL 2', 'X TKJ', 'XI TKJ', 'XII TKJ', 'X DKV', 'XI DKV', 'XII DKV', 'XII Bisnis Digital'];
     // =======================================================
@@ -61,6 +65,12 @@
         'blue'    => 'bg-indigo-100 text-indigo-700',
         'slate'   => 'bg-slate-100 text-slate-400',
     ];
+    $val = fn (string $name, string $key) => old($name, $profil->$key ?? '');
+    $kelasNow = $val('kelas_jurusan', 'kelas_jurusan');
+    if ($kelasNow && !in_array($kelasNow, $kelasList, true)) { $kelasList[] = $kelasNow; }
+    // Bila validasi server gagal, buka langkah yang berisi kesalahan (file upload harus dipilih ulang)
+    $mulai = $errors->has('skema_kode') ? 1
+        : ($errors->hasAny(['nama_lengkap', 'nisn', 'kelas_jurusan', 'asal_sekolah', 'no_hp', 'alamat']) ? 2 : ($errors->any() ? 3 : 1));
     $stepLabels = ['Pilih Skema', 'Data Diri', 'Upload Persyaratan', 'Review & Submit'];
     $dokumen = [
         ['ktp',       '1. KTP / Kartu Pelajar', 'Identitas resmi yang masih berlaku.',   'idcard', 'Maks 5MB (PDF/JPG/PNG)', 5, '.pdf,.jpg,.jpeg,.png', 'Kartu Tanda Penduduk / Kartu Pelajar'],
@@ -85,7 +95,7 @@
 </style>
 
 <form id="daftar-page" class="max-w-[1000px] mx-auto" method="POST" enctype="multipart/form-data" novalidate
-      action="{{ $urlSimpan ?? '#' }}" data-batal="{{ $urlBatal ?? url()->previous() }}">
+      action="{{ $urlSimpan ?? '#' }}" data-batal="{{ $urlBatal ?? url()->previous() }}" data-start="{{ $mulai }}" data-pre="{{ $dipilih }}">
     @csrf
     <input type="hidden" name="skema_kode" id="skema_kode" value="">
 
@@ -97,6 +107,18 @@
         <h1 id="df-title" class="text-3xl font-bold text-[#0b6b5e]">Pendaftaran Sertifikasi</h1>
         <p id="df-sub" class="mt-1.5 text-sm text-slate-600">Lengkapi data untuk mendaftar ujian kompetensi</p>
     </header>
+
+    @if ($errors->any())
+        <div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800" role="alert">
+            <p class="font-bold">Pendaftaran belum bisa disimpan:</p>
+            <ul class="mt-1 list-disc pl-5 space-y-0.5">
+                @foreach ($errors->all() as $msg)<li>{{ $msg }}</li>@endforeach
+            </ul>
+            @if ($errors->count() > 0)
+                <p class="mt-2 text-red-700">Catatan: file dokumen perlu dipilih ulang setelah halaman dimuat ulang.</p>
+            @endif
+        </div>
+    @endif
 
     {{-- ============ Stepper ============ --}}
     <div class="mt-5 {{ 'bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,.04)]' }} px-4 py-4 overflow-hidden">
@@ -161,7 +183,7 @@
                         </div>
                         <h3 class="mt-3 text-[15px] font-semibold leading-snug max-w-[220px] text-slate-900">{{ $s->nama }}</h3>
                         <div class="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-                            <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1"><svg class="w-3 h-3" {!! $a !!}>{!! $ic['clock'] !!}</svg>{{ $s->durasi }} Menit</span>
+                            <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1"><svg class="w-3 h-3" {!! $a !!}>{!! $ic['clock'] !!}</svg>{{ is_numeric($s->durasi) ? $s->durasi . ' Menit' : $s->durasi }}</span>
                             <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1"><svg class="w-3 h-3" {!! $a !!}>{!! $ic['doc'] !!}</svg>{{ $s->jumlah_unit }} Unit</span>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -174,22 +196,9 @@
             <p id="df-kosong" class="hidden mt-5 rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-xs text-slate-500">Skema tidak ditemukan.</p>
             <p id="df-err1" class="hidden mt-4 text-xs font-semibold text-red-600">Pilih satu skema terlebih dahulu untuk melanjutkan.</p>
 
-            {{-- Pagination: pakai paginator Laravel bila ada, kalau tidak tampil dummy --}}
-            <div class="mt-8 flex justify-center">
-                @if (is_object($daftarSkema) && method_exists($daftarSkema, 'links'))
-                    {{ $daftarSkema->links() }}
-                @else
-                    <nav class="flex items-center gap-2 text-xs" aria-label="Pagination">
-                        <span class="w-8 h-8 grid place-items-center rounded-md border border-slate-200 text-slate-300"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['chevl'] !!}</svg></span>
-                        <span class="w-8 h-8 grid place-items-center rounded-md bg-[#0b5a49] text-white font-semibold">1</span>
-                        <a href="#" class="w-8 h-8 grid place-items-center rounded-md text-slate-700 hover:bg-slate-100">2</a>
-                        <a href="#" class="w-8 h-8 grid place-items-center rounded-md text-slate-700 hover:bg-slate-100">3</a>
-                        <span class="text-slate-400">...</span>
-                        <a href="#" class="w-8 h-8 grid place-items-center rounded-md text-slate-700 hover:bg-slate-100">8</a>
-                        <a href="#" class="w-8 h-8 grid place-items-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['chevr'] !!}</svg></a>
-                    </nav>
-                @endif
-            </div>
+            @if (is_object($daftarSkema) && method_exists($daftarSkema, 'links'))
+                <div class="mt-8 flex justify-center">{{ $daftarSkema->links() }}</div>
+            @endif
         </div>
     </section>
 
@@ -200,26 +209,26 @@
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,.04)] p-5 sm:p-7">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-5">
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">Nama Lengkap</span>
-                    <input name="nama_lengkap" data-f="nama" required placeholder="Masukkan nama lengkap sesuai KTP/KK" class="{{ $inp }}"></label>
+                    <input name="nama_lengkap" data-f="nama" value="{{ $val('nama_lengkap', 'nama') }}" required placeholder="Masukkan nama lengkap sesuai KTP/KK" class="{{ $inp }}"></label>
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">NIS/NISN</span>
-                    <input name="nisn" data-f="nisn" required inputmode="numeric" pattern="[0-9]{8,12}" title="Isi 8-12 digit angka" placeholder="Nomor Induk Siswa Nasional" class="{{ $inp }}"></label>
+                    <input name="nisn" data-f="nisn" value="{{ $val('nisn', 'nisn') }}" required inputmode="numeric" pattern="[0-9]{8,12}" title="Isi 8-12 digit angka" placeholder="Nomor Induk Siswa Nasional" class="{{ $inp }}"></label>
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">Kelas/Jurusan</span>
                     <span class="relative block">
                         <select name="kelas_jurusan" data-f="kelas" required class="{{ $inp }} appearance-none pr-10 text-slate-800 invalid:text-slate-400">
                             <option value="" disabled selected>Pilih Kelas &amp; Jurusan</option>
-                            @foreach ($kelasList as $kl)<option value="{{ $kl }}" class="text-slate-800">{{ $kl }}</option>@endforeach
+                            @foreach ($kelasList as $kl)<option value="{{ $kl }}" class="text-slate-800" @selected($kelasNow === $kl)>{{ $kl }}</option>@endforeach
                         </select>
                         <svg class="w-4 h-4 text-slate-500 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" {!! $a !!}>{!! $ic['chevron'] !!}</svg>
                     </span></label>
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">Asal Sekolah</span>
-                    <input name="asal_sekolah" data-f="sekolah" required placeholder="Nama sekolah asal" class="{{ $inp }}"></label>
+                    <input name="asal_sekolah" data-f="sekolah" value="{{ $val('asal_sekolah', 'asal_sekolah') }}" required placeholder="Nama sekolah asal" class="{{ $inp }}"></label>
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">Email Aktif</span>
-                    <input type="email" name="email" data-f="email" required placeholder="contoh@email.com" class="{{ $inp }}"></label>
+                    <input type="email" name="email" data-f="email" value="{{ $profil->email ?? old('email') }}" @if (!empty($profil->email)) readonly title="Email akun tidak dapat diubah di sini" @endif required placeholder="contoh@email.com" class="{{ $inp }} read-only:bg-slate-50 read-only:text-slate-500"></label>
                 <label class="block"><span class="block mb-2 text-sm font-semibold text-slate-900">Nomor HP (WhatsApp)</span>
-                    <input type="tel" name="no_hp" data-f="hp" required pattern="(\+62|62|0)8[0-9]{8,12}" title="Contoh: 08123456789" placeholder="08xxxxxxxxxx" class="{{ $inp }}"></label>
+                    <input type="tel" name="no_hp" data-f="hp" value="{{ $val('no_hp', 'no_hp') }}" required pattern="(\+62|62|0)8[0-9]{8,12}" title="Contoh: 08123456789" placeholder="08xxxxxxxxxx" class="{{ $inp }}"></label>
             </div>
             <label class="block mt-5"><span class="block mb-2 text-sm font-semibold text-slate-900">Alamat Lengkap</span>
-                <textarea name="alamat" data-f="alamat" required rows="4" placeholder="Masukkan alamat lengkap" class="{{ $inp }} resize-none"></textarea></label>
+                <textarea name="alamat" data-f="alamat" required rows="4" placeholder="Masukkan alamat lengkap" class="{{ $inp }} resize-none">{{ $val('alamat', 'alamat') }}</textarea></label>
         </div>
     </section>
 
@@ -505,13 +514,15 @@
         if (root.getAttribute('action') === '#') {   // belum ada backend
             e.preventDefault();
             toast('Mode demo: pendaftaran belum dikirim (backend belum terhubung).');
+            return;
         }
+        setTimeout(() => { $('#df-submit').disabled = true; }, 0);   // cegah klik ganda saat file diunggah
     });
 
-    go(1);
+    go(+root.dataset.start || 1);
 
     /* ---------- Pra-pilih skema dari ?skema=KODE (mis. dari tombol "Daftar Sekarang") ---------- */
-    const pre = new URLSearchParams(location.search).get('skema');
+    const pre = root.dataset.pre || new URLSearchParams(location.search).get('skema');
     if (pre) {
         const c = cards.find((x) => x.dataset.kode === pre);
         if (c) {

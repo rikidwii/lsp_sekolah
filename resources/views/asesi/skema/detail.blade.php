@@ -1,4 +1,4 @@
-{{-- resources/views/asesi/skema/detail.blade.php  (ganti seluruh isi file detail.blade.php yang lama) --}}
+{{-- resources/views/asesi/skema/detail.blade.php--}}
 {{--
   KONTRAK DATA (dikirim controller nanti; selama belum ada dipakai DATA DUMMY):
   $skema : kode, nama, tipe (Klaster|Okupasi), status (Aktif|...),
@@ -169,8 +169,17 @@
                     </div>
                 </dl>
                 <div class="mt-5 pt-5 border-t border-slate-100 space-y-2.5">
-                    <a href="{{ $skema->url_daftar ?? route('asesi.skema.daftar', ['skema' => $skema->kode]) }}" class="flex items-center justify-center gap-2 rounded-lg bg-[#0b6b5e] hover:bg-[#074237] py-2.5 text-xs font-semibold text-white shadow-sm transition-colors">Daftar Sekarang <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['right'] !!}</svg></a>
-                    <a href="{{ $skema->url_silabus ?? '#' }}" class="flex items-center justify-center gap-2 rounded-lg border border-[#0b6b5e] bg-white hover:bg-emerald-50 py-2.5 text-xs font-semibold text-[#0b6b5e] transition-colors">Unduh Silabus <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg></a>
+                    @if ($skema->bisa_daftar ?? true)
+                        <a href="{{ $skema->url_daftar ?? route('asesi.skema.daftar', ['skema' => $skema->kode]) }}" class="flex items-center justify-center gap-2 rounded-lg bg-[#0b6b5e] hover:bg-[#074237] py-2.5 text-xs font-semibold text-white shadow-sm transition-colors">Daftar Sekarang <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['right'] !!}</svg></a>
+                    @else
+                        <span aria-disabled="true" title="{{ $skema->alasan_tutup ?? 'Pendaftaran ditutup' }}" class="flex items-center justify-center gap-2 rounded-lg bg-slate-300 py-2.5 text-xs font-semibold text-white cursor-not-allowed">Daftar Sekarang <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['right'] !!}</svg></span>
+                        <p class="text-center text-[11px] font-semibold text-amber-700">{{ $skema->alasan_tutup ?? 'Pendaftaran ditutup.' }}</p>
+                    @endif
+                    @if (!empty($skema->url_silabus))
+                        <a href="{{ $skema->url_silabus }}" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 rounded-lg border border-[#0b6b5e] bg-white hover:bg-emerald-50 py-2.5 text-xs font-semibold text-[#0b6b5e] transition-colors">Unduh Silabus <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg></a>
+                    @else
+                        <span aria-disabled="true" title="Admin belum melampirkan silabus" class="flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-400 cursor-not-allowed">Unduh Silabus <svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg></span>
+                    @endif
                 </div>
             </div>
         </aside>

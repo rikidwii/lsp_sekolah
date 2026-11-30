@@ -40,11 +40,11 @@
     <div class="mt-2 flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div>
             <h1 class="text-3xl font-bold text-slate-900">Hasil & Status Kelulusan</h1>
-            <p class="mt-1 text-sm text-slate-500">Skema Sertifikasi: <b class="{{ $ok ? 'text-[#0b5a49]' : 'text-rose-700' }}">{{ $h->nama }}</b> <span class="text-xs text-slate-400">• {{ $h->kode }} • {{ ucwords(strtolower($h->level)) }}</span></p>
+            <p class="mt-1 text-sm text-slate-500">Skema Sertifikasi: <b class="{{ $ok ? 'text-[#0b5a49]' : 'text-rose-700' }}">{{ $h->nama }}</b> <span class="text-xs text-slate-400">• {{ $h->kode }} • Standar {{ ucwords(strtolower($h->level)) }}</span></p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
             <a href="{{ route('asesi.hasil.index') }}" class="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['left'] !!}</svg>Kembali</a>
-            @if ($ok)<a href="{{ $h->url_sertifikat ?? '#' }}" class="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg>Unduh Sertifikat (PDF)</a>@endif
+            @if ($ok && !empty($h->url_sertifikat))<a href="{{ $h->url_sertifikat }}" class="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg>Unduh Sertifikat (PDF)</a>@endif
             <a href="{{ route('asesi.hasil.transkrip', $h->id) }}" class="cursor-pointer inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold text-white {{ $ok ? 'bg-[#0b5a49] hover:bg-[#074237]' : 'bg-rose-700 hover:bg-rose-800' }} transition-colors"><svg class="w-3.5 h-3.5" {!! $a !!}>{!! $ic['down'] !!}</svg>Transkrip Nilai</a>
         </div>
     </div>
@@ -65,7 +65,7 @@
             <span class="mx-auto inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold {{ $ok ? 'border-emerald-200 bg-emerald-100 text-emerald-800' : 'border-rose-200 bg-rose-100 text-rose-700' }}">
                 <svg class="w-4 h-4" stroke-width="2.4" {!! $a !!}>{!! $ic[$ok ? 'check' : 'x'] !!}</svg>{{ $ok ? 'KOMPETEN (K)' : 'BELUM KOMPETEN (BK)' }}</span>
             <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">Nilai {{ $ok ? 'melampaui' : 'belum mencapai' }} standar ambang batas kelulusan LSP ({{ number_format($pass, 2) }}).</p>
-            <p class="mt-auto pt-6 text-[11px] text-slate-400">Tanggal uji: {{ $d->translatedFormat('d F Y') }}</p>
+            <p class="mt-auto pt-6 text-[11px] text-slate-400">Tanggal uji: {{ $d->translatedFormat('d F Y') }} • TUK: {{ $h->tuk ?? '-' }}</p>
         </section>
 
         {{-- Skor teori & praktik --}}
@@ -119,7 +119,7 @@
         </div>
         <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
             <span class="flex items-center gap-4">Keterangan: <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-cyan-400"></i>K = Kompeten</span><span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-rose-400"></i>BK = Belum Kompeten</span></span>
-            <span class="text-slate-400">Disahkan pada Sidang Pleno Komite Sertifikasi LSP Sekolah No: {{ $h->pleno }}</span>
+            @if (!empty($h->pleno))<span class="text-slate-400">Disahkan pada Sidang Pleno Komite Sertifikasi LSP Sekolah No: {{ $h->pleno }}</span>@endif
         </div>
     </section>
 
@@ -129,17 +129,17 @@
         <span class="absolute -right-12 -bottom-16 w-56 h-56 rounded-full bg-white/10"></span>
         <div class="relative max-w-xl">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold">
-                <svg class="w-3 h-3" stroke-width="2.4" {!! $a !!}>{!! $ic['check'] !!}</svg>{{ $ok ? ($h->no_sertifikat ? 'Sertifikat BNSP Telah Terbit' : 'Tahapan Selanjutnya: Penerbitan Sertifikat BNSP') : 'Tahapan Selanjutnya: Asesmen Ulang (Remedial)' }}</span>
+                <svg class="w-3 h-3" stroke-width="2.4" {!! $a !!}>{!! $ic['check'] !!}</svg>{{ $ok ? ($h->no_sertifikat ? 'Sertifikat BNSP Telah Terbit' : 'Tahapan Selanjutnya: Penerbitan Sertifikat BNSP') : 'Tahapan Selanjutnya: Pilih Skema Lain' }}</span>
             <h2 class="mt-3 text-xl font-bold">{{ $ok ? 'Selamat! Anda Telah Memenuhi Syarat Kelulusan' : 'Anda Belum Memenuhi Syarat Kelulusan' }}</h2>
             @if ($ok)
                 <p class="mt-2 text-sm text-white/80 leading-relaxed">{{ $h->no_sertifikat ? 'Sertifikat Kompetensi berlogo Garuda Emas BNSP Anda telah terbit dengan nomor ' . $h->no_sertifikat . '.' : 'Hasil asesmen telah disahkan oleh Master Asesor. Sertifikat Kompetensi berlogo Garuda Emas BNSP Anda sedang dalam proses pencetakan fisik dan pengarsipan nomor registrasi nasional.' }}</p>
             @else
-                <p class="mt-2 text-sm text-white/85 leading-relaxed">Skor akhir {{ round($h->skor) }}% belum mencapai ambang batas {{ $pass }}. Anda dapat mengajukan asesmen ulang untuk {{ $bkUnits->count() }} unit kompetensi yang belum tercapai.</p>
+                <p class="mt-2 text-sm text-white/85 leading-relaxed">Skor akhir {{ round($h->skor) }}% belum mencapai ambang batas {{ $pass }}. Skema ini tidak dapat diulang, tetapi Anda dapat mendaftar skema sertifikasi lainnya. Unit kompetensi yang belum tercapai: {{ $bkUnits->count() }}.</p>
                 <div class="mt-3 flex flex-wrap gap-1.5">@foreach ($bkUnits as $u)<span class="rounded-md bg-white/15 px-2 py-1 font-mono text-[10px]">{{ $u->kode }}</span>@endforeach</div>
             @endif
         </div>
-        <a href="{{ $ok ? route('placeholder', ['title' => 'Sertifikat Saya']) : route('asesi.skema.index') }}" class="relative shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold {{ $ok ? 'text-[#0b5a49]' : 'text-rose-700' }} hover:bg-slate-50 transition-colors">
-            {{ $ok ? 'Lihat di Menu Sertifikat Saya' : 'Ajukan Asesmen Ulang' }} <svg class="w-4 h-4" {!! $a !!}>{!! $ic['arrow'] !!}</svg></a>
+        <a href="{{ $ok ? route('asesi.sertifikat.index') : $h->url_ulang ?? route('asesi.skema.index') }}" class="relative shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold {{ $ok ? 'text-[#0b5a49]' : 'text-rose-700' }} hover:bg-slate-50 transition-colors">
+            {{ $ok ? 'Lihat di Menu Sertifikat Saya' : 'Daftar Skema Lain' }} <svg class="w-4 h-4" {!! $a !!}>{!! $ic['arrow'] !!}</svg></a>
     </section>
 </div>
 </x-layouts.app>

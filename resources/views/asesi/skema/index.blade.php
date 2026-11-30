@@ -3,12 +3,12 @@
   KONTRAK DATA (yang perlu dikirim controller saat backend jadi). Selama variabel ini belum dikirim,
   halaman memakai DATA DUMMY di bawah. Setelah controller mengirimnya, dummy otomatis tidak dipakai.
 
-  $skemaAktif : 1 objek/model atau null
+  $aktifList  : koleksi skema yang sedang berjalan (boleh lebih dari satu; kosong = tidak ada)
       kode, jenis (Klaster|Okupasi|KKNI, sesuai pilihan admin), nama, deskripsi, status_proses, no_registrasi,
       tanggal_daftar, waktu_mulai (mis. "08:00 WIB"), tanggal_pelaksanaan, asesor, tahap (1-4),
       pesan, url_silabus (file opsional dari admin; null = tombol nonaktif), nama_asesi (opsional; default nama user login)
   $riwayat    : koleksi (skema lulus)
-      kode, nama, skor, diterbitkan, no_sertifikat, berlaku_sampai, sertifikat_terbit (bool; true bila admin sudah meluncurkan),
+      kode, nama, skor, diterbitkan (boleh null), no_sertifikat, berlaku_sampai (boleh null), sertifikat_terbit (bool; true bila admin sudah meluncurkan),
       url_transkrip, url_sertifikat (keduanya opsional; default memakai route)
   $tersedia   : koleksi (skema yang bisa didaftar)
       kode, nama, jenis (Klaster|Okupasi|KKNI), warna (amber|blue|emerald), ikon (image|server|phone|award), jumlah_unit,
@@ -17,7 +17,7 @@
 --}}
 @php
     // ===================== DATA DUMMY (hapus blok ini bila backend sudah mengirim data) =====================
-    $skemaAktif ??= (object) [
+    $aktifList ??= collect([(object) [
         'kode' => 'JWD-001', 'jenis' => 'Klaster',
         'nama' => 'Junior Web Developer',
         'deskripsi' => 'Skema uji sertifikasi kompetensi pengembangan front-end & back-end dasar sesuai Standar Kompetensi Kerja Nasional Indonesia (SKKNI Kemnaker).',
@@ -25,7 +25,7 @@
         'tanggal_daftar' => '20 Okt 2024', 'waktu_mulai' => '08:00 WIB', 'tanggal_pelaksanaan' => '25 Okt 2024',
         'asesor' => 'Dr. Ir. Budi Santoso', 'tahap' => 2, 'url_silabus' => '#',
         'pesan' => 'Jadwal asesmen sedang berlangsung, silakan menuju ke ruangan yang dijadwalkan.',
-    ];
+    ]]);
     $riwayat ??= collect([(object) [
         'kode' => 'RPL-002', 'nama' => 'Pemrograman Berorientasi Objek (OOP Dasar)', 'skor' => '92.5',
         'diterbitkan' => '15 Mei 2024', 'no_sertifikat' => 'BNSP-LSP-2024-09812', 'berlaku_sampai' => 'Mei 2027', 'sertifikat_terbit' => true,
@@ -61,6 +61,7 @@
     $btnO = 'cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 transition-colors';
     $btnS = 'cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 px-5 py-2.5 text-[13px] font-semibold text-slate-800 transition-colors';
     $warna = [
+        'violet'  => ['bg-violet-50 border-violet-200 text-violet-600', 'bg-violet-50 text-violet-700 border-violet-200'],
         'amber'   => ['bg-amber-50 border-amber-200 text-amber-600',     'bg-amber-50 text-amber-700 border-amber-200'],
         'blue'    => ['bg-blue-50 border-blue-200 text-blue-600',         'bg-blue-50 text-blue-700 border-blue-200'],
         'emerald' => ['bg-emerald-50 border-emerald-200 text-emerald-600', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
@@ -68,11 +69,11 @@
     $jenisWarna = [
         'Klaster' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
         'Okupasi' => 'border-cyan-200 bg-cyan-50 text-cyan-700',
-        'KKNI'    => 'border-indigo-200 bg-indigo-50 text-indigo-700',
+        'KKNI'    => 'border-violet-200 bg-violet-50 text-violet-700',
     ];
     $labels = ['Pendaftaran', 'Jadwal Asesmen', 'Uji Penilaian', 'Sertifikat'];
     $stText = ['done' => 'text-emerald-600', 'current' => 'text-amber-600', 'pending' => 'text-slate-400'];
-    $jumlahAktif = $skemaAktif ? 1 : 0;
+    $jumlahAktif = $aktifList->count();
     $total = $jumlahAktif + $riwayat->count() + $tersedia->count();
     $ringkasan = [
         ['Skema Aktif', $jumlahAktif . ' Skema'], ['Jumlah Skema', ($jumlahAktif + $riwayat->count()) . ' Skema'],
@@ -121,6 +122,12 @@
         </a>
     </div>
 
+    @if (session('status'))
+        <div class="mt-5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800" role="status">
+            <svg class="w-4 h-4 shrink-0 text-emerald-600" {!! $a !!}>{!! $ic['check'] !!}</svg>{{ session('status') }}
+        </div>
+    @endif
+
     {{-- Tab (memenuhi lebar hingga di sebelah "Status Sinkronisasi BNSP") --}}
     <div class="mt-6 flex items-center gap-4 border-b border-slate-200">
         <div class="flex flex-1 min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
@@ -140,7 +147,11 @@
         <div class="space-y-8 min-w-0">
 
             {{-- Skema aktif --}}
-            @if ($skemaAktif)
+            @if ($aktifList->isNotEmpty())
+                <section data-sec="aktif" class="sk-in">
+                    <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Skema Sedang Berjalan (Aktif)</h2>
+                    <div class="mt-3 space-y-4">
+                    @foreach ($aktifList as $skemaAktif)
                 @php
                     $tahap = (int) $skemaAktif->tahap;
                     $steps = collect($labels)->map(function ($l, $i) use ($tahap) {
@@ -152,9 +163,7 @@
                     $tglPelaksanaan = $fmt($skemaAktif->tanggal_pelaksanaan ?? null) ?: 'Belum dijadwalkan';
                     $waktuMulai = $skemaAktif->waktu_mulai ?? null ?: '-';
                 @endphp
-                <section data-sec="aktif" class="sk-in">
-                    <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Skema Sedang Berjalan (Aktif)</h2>
-                    <div class="mt-3 {{ $card }} overflow-hidden">
+                    <div data-aktif-card class="{{ $card }} overflow-hidden">
                         <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-emerald-100" style="background:linear-gradient(90deg,#ecfdf5,#fff)">
                             <span class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-[#0b5a49]"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Proses Berjalan: {{ $skemaAktif->status_proses }}</span>
                             <span class="px-2 py-0.5 rounded border border-slate-200 bg-white font-mono text-[10px] font-semibold text-slate-700">{{ $skemaAktif->no_registrasi }}</span>
@@ -178,7 +187,7 @@
                                 @endforeach
                             </dl>
 
-                            <p class="mt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Alur 4 Tahapan Sertifikasi BNSP</p>
+                            <p class="mt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Alur 5 Tahapan Sertifikasi BNSP</p>
                             <div class="mt-3 rounded-2xl border border-slate-200 p-4 sm:p-5">
                                 <h4 class="text-sm font-bold text-slate-900">Progres Sertifikasi: {{ $skemaAktif->nama }}</h4>
                                 <p class="text-[11px] text-slate-500 mt-0.5 pb-4 border-b border-slate-100">Alur tahapan resmi sertifikasi BNSP dari pendaftaran hingga lisensi kompetensi</p>
@@ -228,7 +237,7 @@
                                 @else
                                     <span aria-disabled="true" title="Admin belum melampirkan silabus untuk skema ini" class="{{ $btnS }} opacity-50 !cursor-not-allowed hover:!bg-slate-100"><svg class="w-4 h-4 text-slate-500" {!! $a !!}>{!! $ic['doc'] !!}</svg>Detail Silabus</span>
                                 @endif
-                                <div id="kartu-registrasi-src" class="hidden" aria-hidden="true">
+                                <div data-kartu-src class="hidden" aria-hidden="true">
                                     @include('asesi.skema._kartu-registrasi', [
                                         'nama'  => $skemaAktif->nama_asesi ?? auth()->user()?->name ?? 'Nama Asesi',
                                         'skema' => $skemaAktif->nama,
@@ -237,6 +246,8 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                    @endforeach
                     </div>
                 </section>
             @endif
@@ -256,11 +267,11 @@
                                     <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
                                         <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 uppercase">Kompeten (Lulus) • Skor {{ $r->skor }}</span>
                                         <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">Kode: {{ $r->kode }}</span>
-                                        <span class="font-normal text-slate-400">Diterbitkan: {{ $fmt($r->diterbitkan) }}</span>
+                                        @if (!empty($r->diterbitkan))<span class="font-normal text-slate-400">Diterbitkan: {{ $fmt($r->diterbitkan) }}</span>@endif
                                     </div>
                                     <h3 class="mt-1.5 text-base font-bold text-slate-900 leading-snug">{{ $r->nama }}</h3>
                                     @if ($r->sertifikat_terbit ?? false)
-                                        <p class="mt-1 text-xs text-slate-500 break-words">Nomor Registrasi Sertifikat: <b class="font-mono text-slate-800">{{ $r->no_sertifikat }}</b> • Berlaku s/d {{ $r->berlaku_sampai }}</p>
+                                        <p class="mt-1 text-xs text-slate-500 break-words">Nomor Registrasi Sertifikat: <b class="font-mono text-slate-800">{{ $r->no_sertifikat }}</b>@if (!empty($r->berlaku_sampai)) • Berlaku s/d {{ $r->berlaku_sampai }}@endif</p>
                                     @else
                                         <p class="mt-1 text-xs text-amber-700">Sertifikat sedang diproses admin dan akan tersedia setelah diterbitkan.</p>
                                     @endif
@@ -356,8 +367,8 @@
 
     // Unduh Kartu Registrasi: kartu (SVG) diubah ke gambar PNG di browser lalu diunduh
     (() => {
-        const src = document.querySelector('#kartu-registrasi-src svg');
         document.querySelectorAll('[data-unduh-kartu]').forEach((btn) => btn.addEventListener('click', () => {
+            const src = btn.closest('[data-aktif-card]')?.querySelector('[data-kartu-src] svg');
             if (!src) return;
             const W = 1920, H = 1200;
             const svg = src.cloneNode(true);

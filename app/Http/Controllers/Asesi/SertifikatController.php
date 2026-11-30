@@ -1,121 +1,117 @@
 <?php
 
-// app/Http/Controllers/Asesi/SertifikatController.php  (FILE BARU)
-
 namespace App\Http\Controllers\Asesi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sertifikat;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class SertifikatController extends Controller
 {
-    /**
-     * Halaman "Sertifikat Saya".
-     * Selama tabel `sertifikat` belum dibuat, halaman memakai DATA DEMO. Begitu tabelnya ada,
-     * otomatis membaca database (hanya sertifikat milik asesi yang login dan sudah diterbitkan admin).
-     */
-    public function index(Request $request)
+    /** Halaman "Sertifikat Saya": semua sertifikat yang sudah diterbitkan admin untuk asesi login. */
+    public function index(Request $request): View
     {
-        $sertifikat = Schema::hasTable('sertifikat') ? $this->dariDatabase() : $this->dataDemo();
+        $user = $request->user();
+
+        $daftar = Sertifikat::with('skema')
+            ->where('asesi_id', $user->id)
+            ->where('status', '!=', 'dicabut')
+            ->whereNotNull('file_path')
+            ->orderByDesc('tanggal_terbit')->orderByDesc('id')
+            ->get();
+
+        // Membuka halaman ini = asesi sudah melihat sertifikatnya (dipakai dashboard untuk memajukan progres skema berikutnya).
+        $this->tandaiDilihat($daftar->filter(fn ($s) => $this->kolomDilihat() && $s->dilihat_asesi_at === null));
+
+        $sertifikat = $daftar->map(function ($s) use ($user) {
+            $ext = strtolower(pathinfo($s->file_path, PATHINFO_EXTENSION));
+
+            return (object) [
+                'id'             => $s->id,
+                'kode'           => $s->skema->kode_skema,
+                'nama'           => $s->skema->nama_skema,
+                'jenis'          => $s->skema->tipe ?? 'Klaster',
+                'nomor'          => $s->nomor_sertifikat,
+                'nama_pemilik'   => $user->name,
+                'tanggal_terbit' => $s->tanggal_terbit,
+                'berlaku_sampai' => $s->tanggal_kadaluarsa,
+                'aktif'          => $this->aktif($s),
+                'tipe_berkas'    => $ext === 'pdf' ? 'pdf' : (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? 'image' : null),
+                'lihat_url'      => route('asesi.sertifikat.lihat', $s->id),
+                'download_url'   => route('asesi.sertifikat.unduh', $s->id),
+                'demo'           => false,
+            ];
+        })->values();
 
         return view('asesi.sertifikat.index', [
+            'title'        => 'Sertifikat Saya',
             'sertifikat'   => $sertifikat,
-            'namaLsp'      => config('app.lsp_name', 'LSP SMKN 1 Surabaya'),
+            'namaLsp'      => config('app.name'),
             'sinkronisasi' => now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
         ]);
     }
 
-    /** "Lihat Detail": menampilkan berkas sertifikat yang diunggah admin (inline di browser). */
-    public function lihat(Sertifikat $sertifikat)
+    /** Tampilkan berkas di browser (pratinjau di kartu dan pop up). */
+    public function lihat(Request $request, int $sertifikat)
     {
-        $this->pastikanMilikSendiri($sertifikat);
+        [$s, $disk] = $this->berkas($request, $sertifikat);
 
-        return Storage::disk('local')->response($sertifikat->file_path);
+        return Storage::disk($disk)->response($s->file_path, $this->namaFile($s), [], 'inline');
     }
 
-    /** "Unduh PDF": langsung mengunduh berkas yang diunggah admin (Content-Disposition: attachment). */
-    public function unduh(Sertifikat $sertifikat)
+    /** Unduh berkas sertifikat yang diunggah admin. */
+    public function unduh(Request $request, int $sertifikat)
     {
-        $this->pastikanMilikSendiri($sertifikat);
+        [$s, $disk] = $this->berkas($request, $sertifikat);
+        $this->tandaiDilihat(collect([$s])->filter(fn ($x) => $this->kolomDilihat() && $x->dilihat_asesi_at === null));
 
-        $ext  = pathinfo($sertifikat->file_path, PATHINFO_EXTENSION) ?: 'pdf';
-        $nama = 'Sertifikat-' . Str::slug($sertifikat->nomor) . '.' . $ext;
-
-        return Storage::disk('local')->download($sertifikat->file_path, $nama);
+        return Storage::disk($disk)->download($s->file_path, $this->namaFile($s));
     }
 
-    // ------------------------------------------------------------------------------------------
-
-    private function dariDatabase(): Collection
+    /** Ambil sertifikat milik asesi login (404 bila bukan miliknya / dicabut / berkas tidak ada). */
+    private function berkas(Request $request, int $id): array
     {
-        return Sertifikat::with('pendaftaran.skema')
-            ->whereNotNull('diterbitkan_at')                       // hanya yang sudah diluncurkan admin
-            ->whereHas('pendaftaran', fn ($q) => $q->where('user_id', auth()->id()))
-            ->orderByDesc('diterbitkan_at')
-            ->get()
-            ->map(function (Sertifikat $s) {
-                $skema = $s->pendaftaran->skema;
-                $ext   = strtolower(pathinfo($s->file_path, PATHINFO_EXTENSION));
+        $s = Sertifikat::where('id', $id)
+            ->where('asesi_id', $request->user()->id)
+            ->where('status', '!=', 'dicabut')
+            ->whereNotNull('file_path')
+            ->firstOrFail();
 
-                return (object) [
-                    'id'             => $s->id,
-                    'kode'           => $skema->kode,
-                    'nama'           => $skema->nama,
-                    'jenis'          => $skema->tipe,                // Klaster | Okupasi | KKNI
-                    'nomor'          => $s->nomor,
-                    'nama_pemilik'   => auth()->user()->name,
-                    'tanggal_terbit' => $s->diterbitkan_at,
-                    'berlaku_sampai' => $s->berlaku_sampai,
-                    'aktif'          => ! $s->berlaku_sampai || $s->berlaku_sampai->endOfDay()->isFuture(),
-                    'tipe_berkas'    => $ext === 'pdf' ? 'pdf' : (in_array($ext, ['jpg', 'jpeg', 'png', 'webp']) ? 'image' : null),
-                    'lihat_url'      => route('asesi.sertifikat.lihat', $s),
-                    'download_url'   => route('asesi.sertifikat.unduh', $s),
-                    'url_verifikasi' => null,   // isi bila ada tautan verifikasi publik BNSP
-                    'demo'           => false,
-                ];
-            });
+        $disk = collect(['local', 'public'])->first(fn ($d) => Storage::disk($d)->exists($s->file_path));
+        abort_if(! $disk, 404, 'File sertifikat tidak ditemukan.');
+
+        return [$s, $disk];
     }
 
-    private function dataDemo(): Collection
+    private function namaFile(Sertifikat $s): string
     {
-        $pemilik = auth()->user()?->name ?? 'Ahmad Fauzi, S.Kom.';
-
-        $buat = fn (array $d) => (object) ($d + [
-    'nama_pemilik' => $pemilik,
-    'tipe_berkas' => null,
-    'lihat_url' => '#',
-    'download_url' => '#',
-    'url_verifikasi' => null,
-    'demo' => true,
-]);
-
-        return collect([
-            $buat([
-                'id' => 1, 'kode' => 'SKM-NET-003', 'nama' => 'Teknik Komputer dan Jaringan – Network Administrator', 'jenis' => 'KKNI Level II',
-                'nomor' => 'BNSP-LSP-2025-09812', 'tanggal_terbit' => Carbon::create(2025, 8, 12), 'berlaku_sampai' => Carbon::create(2028, 8, 12),
-            ]),
-            $buat([
-                'id' => 2, 'kode' => 'SKM-RPL-001', 'nama' => 'Rekayasa Perangkat Lunak – Junior Programmer', 'jenis' => 'Okupasi',
-                'nomor' => 'BNSP-LSP-2026-04519', 'tanggal_terbit' => Carbon::create(2026, 5, 5), 'berlaku_sampai' => Carbon::create(2029, 5, 5),
-            ]),
-        ])->map(function ($s) {
-            $s->aktif = $s->berlaku_sampai->endOfDay()->isFuture();
-
-            return $s;
-        });
+        return 'Sertifikat-' . Str::slug($s->nomor_sertifikat) . '.' . (pathinfo($s->file_path, PATHINFO_EXTENSION) ?: 'pdf');
     }
 
-    private function pastikanMilikSendiri(Sertifikat $sertifikat): void
+    private function aktif(Sertifikat $s): bool
     {
-        abort_unless(
-            $sertifikat->diterbitkan_at && $sertifikat->pendaftaran?->user_id === auth()->id(),
-            404
-        );
+        if ($s->status !== 'aktif') {
+            return false;   // kadaluarsa
+        }
+
+        return ! $s->tanggal_kadaluarsa || $s->tanggal_kadaluarsa->endOfDay()->isFuture();
+    }
+
+    private function kolomDilihat(): bool
+    {
+        static $ada = null;
+
+        return $ada ??= Schema::hasColumn('sertifikat', 'dilihat_asesi_at');
+    }
+
+    private function tandaiDilihat($koleksi): void
+    {
+        if ($koleksi->isNotEmpty()) {
+            Sertifikat::whereIn('id', $koleksi->pluck('id'))->update(['dilihat_asesi_at' => now()]);
+        }
     }
 }
