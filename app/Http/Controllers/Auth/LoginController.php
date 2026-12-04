@@ -31,19 +31,34 @@ class LoginController extends Controller
 
         if ($user->status === 'nonaktif') {
             Auth::logout();
-            return back()->withErrors(['email' => 'Akun Anda tidak aktif. Hubungi admin LSP.']);
+
+            return back()
+                ->withErrors(['email' => 'Akun Anda tidak aktif. Hubungi admin LSP.'])
+                ->onlyInput('email');
         }
 
         if ($user->isAsesor()) {
-            $status = $user->asesorProfile?->status_verifikasi;
+            $profile = $user->asesorProfile;
+            $status = $profile?->status_verifikasi;
 
             if ($status !== 'disetujui') {
                 Auth::logout();
-                return redirect()->route('register.pending');
+                $catatan = $profile?->catatan_verifikasi ? ' Catatan admin: '.$profile->catatan_verifikasi : '';
+
+                return match ($status) {
+                    'ditolak' => back()
+                        ->withErrors(['email' => 'Pendaftaran asesor Anda ditolak.'.$catatan])
+                        ->onlyInput('email'),
+                    'perlu_revisi' => back()
+                        ->withErrors(['email' => 'Berkas pendaftaran Anda perlu direvisi.'.$catatan.' Hubungi admin LSP.'])
+                        ->onlyInput('email'),
+                    default => redirect()->route('register.pending'),
+                };
             }
         }
 
         $request->session()->regenerate();
+        $user->forceFill(['terakhir_aktif' => now()])->save();
 
         return redirect()->intended(route('dashboard'));
     }

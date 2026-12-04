@@ -1,6 +1,7 @@
 @php
     $user = auth()->user();
     $items = config("navigation.{$user->role}", []);
+    $logo = \App\Models\Pengaturan::ambil('logo');
 
     $pendingAsesor = $user->role === 'admin'
         ? \App\Models\AsesorProfile::where('status_verifikasi', 'menunggu')->count()
@@ -9,13 +10,27 @@
     $totalAsesi = $user->role === 'asesor'
         ? \App\Models\User::where('role', 'asesi')->count()
         : null;
+
+    $totalSkema = $user->role === 'asesi'
+        ? \App\Models\SkemaSertifikasi::where('status', 'aktif')->count()
+        : null;
+
+    $totalSkemaAdmin = $user->role === 'admin'
+        ? \App\Models\SkemaSertifikasi::count()
+        : null;
+
+    $inisial = collect(explode(' ', $user->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('');
 @endphp
 
 <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-100 -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col">
     <div class="px-5 py-6 flex items-center gap-3 border-b border-slate-100">
-        <div class="w-11 h-11 rounded-xl bg-emerald-700 flex items-center justify-center text-white">
-            <x-icon name="certificate" class="w-6 h-6" />
-        </div>
+        @if ($logo)
+            <img src="{{ asset('storage/'.$logo) }}" alt="Logo LSP" class="w-11 h-11 rounded-xl object-cover">
+        @else
+            <div class="w-11 h-11 rounded-xl bg-emerald-700 flex items-center justify-center text-white">
+                <x-icon name="certificate" class="w-6 h-6" />
+            </div>
+        @endif
         <div>
             <p class="font-semibold text-slate-800 leading-tight">Lembaga Sertifikasi</p>
             <p class="text-xs text-emerald-600 flex items-center gap-1">
@@ -30,13 +45,21 @@
         @foreach ($items as $item)
             @php
                 $url = route($item['route'], $item['params'] ?? []);
-                $active = request()->url() === $url;
+                $active = isset($item['active'])
+                    ? request()->routeIs($item['active'])
+                    : request()->url() === $url;
                 $badge = $item['badge'] ?? null;
                 if (($item['dynamic_badge'] ?? null) === 'pending_asesor') {
-                    $badge = $pendingAsesor.' Baru';
+                    $badge = $pendingAsesor > 0 ? $pendingAsesor.' Baru' : null;
                 }
                 if (($item['dynamic_badge'] ?? null) === 'total_asesi') {
                     $badge = (string) $totalAsesi;
+                }
+                if (($item['dynamic_badge'] ?? null) === 'total_skema') {
+                    $badge = $totalSkema.' Skema';
+                }
+                if (($item['dynamic_badge'] ?? null) === 'total_skema_admin') {
+                    $badge = $totalSkemaAdmin.' Skema';
                 }
             @endphp
             <a href="{{ $url }}"
@@ -57,17 +80,27 @@
     <div class="px-4 pb-4 space-y-3">
         @if ($user->isAdmin())
             <p class="px-2 pb-1 text-xs font-semibold text-slate-400 tracking-wide">SISTEM & AKUN</p>
-            <a href="{{ route('placeholder', ['title' => 'Pengaturan Sistem']) }}"
-               class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 font-medium text-sm">
+
+            <a href="{{ route('admin.pengaturan') }}"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 font-medium text-sm {{ request()->routeIs('admin.pengaturan*') ? 'ring-2 ring-emerald-300' : '' }}">
                 <span class="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center">
                     <x-icon name="gear" class="w-4 h-4" />
                 </span>
                 Pengaturan sistem
             </a>
-            <div class="px-3 py-3 rounded-xl border border-slate-100 text-sm">
-                <p class="font-medium text-slate-800">{{ $user->name }}</p>
-                <p class="text-slate-400 text-xs">Status: {{ ucfirst($user->status) }}</p>
-            </div>
+
+            <a href="{{ route('admin.profil') }}"
+               class="flex items-center gap-3 px-3 py-3 rounded-xl border text-sm {{ request()->routeIs('admin.profil*') ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-100 hover:bg-slate-50' }}">
+                @if ($user->foto_profil)
+                    <img src="{{ asset('storage/'.$user->foto_profil) }}" alt="" class="w-9 h-9 rounded-lg object-cover shrink-0">
+                @else
+                    <span class="w-9 h-9 rounded-lg bg-emerald-800 text-white flex items-center justify-center text-xs font-semibold shrink-0">{{ $inisial }}</span>
+                @endif
+                <div class="min-w-0">
+                    <p class="font-medium text-slate-800 truncate">{{ $user->name }}</p>
+                    <p class="text-slate-400 text-xs">Status: {{ ucfirst($user->status) }}</p>
+                </div>
+            </a>
         @else
             <div class="px-3 py-3 rounded-xl bg-emerald-50 text-sm space-y-1">
                 <p class="font-semibold text-slate-800 flex items-center gap-2">
@@ -80,7 +113,7 @@
             @if ($user->isAsesor())
                 <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-100 text-sm">
                     <span class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-semibold text-xs">
-                        {{ collect(explode(' ', $user->name))->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') }}
+                        {{ $inisial }}
                     </span>
                     <div class="flex-1">
                         <p class="font-medium text-slate-800 leading-tight">{{ $user->name }}</p>

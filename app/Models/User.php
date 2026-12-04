@@ -16,10 +16,16 @@ class User extends Authenticatable
         'email',
         'password',
         'phone',
+        'nip',
+        'nik',
+        'jabatan',
+        'unit_kerja',
         'address',
         'foto_profil',
         'role',
+        'tingkat_admin',
         'status',
+        'terakhir_aktif',
     ];
 
     protected $hidden = [
@@ -31,6 +37,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'terakhir_aktif' => 'datetime',
             'password' => 'hashed',
         ];
     }

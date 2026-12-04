@@ -3,12 +3,12 @@
 return [
     'admin' => [
         ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'icon' => 'grid'],
-        ['label' => 'Skema Sertifikasi', 'route' => 'placeholder', 'params' => ['title' => 'Skema Sertifikasi'], 'icon' => 'book', 'badge' => '12 Skema'],
-        ['label' => 'Kelola Pengguna', 'route' => 'placeholder', 'params' => ['title' => 'Kelola Pengguna'], 'icon' => 'users'],
-        ['label' => 'Verifikasi Pendaftaran', 'route' => 'admin.verifikasi.index', 'icon' => 'user-check', 'dynamic_badge' => 'pending_asesor'],
-        ['label' => 'Jadwal Asesmen', 'route' => 'placeholder', 'params' => ['title' => 'Jadwal Asesmen'], 'icon' => 'calendar'],
+        ['label' => 'Skema Sertifikasi', 'route' => 'admin.skema.index', 'active' => 'admin.skema.*', 'icon' => 'book', 'dynamic_badge' => 'total_skema_admin'],
+        ['label' => 'Kelola Pengguna', 'route' => 'admin.pengguna.index', 'active' => 'admin.pengguna.*', 'icon' => 'users'],
+        ['label' => 'Verifikasi Pendaftaran', 'route' => 'admin.verifikasi.index', 'active' => 'admin.verifikasi.*', 'icon' => 'user-check', 'dynamic_badge' => 'pending_asesor'],
+        ['label' => 'Jadwal Asesmen', 'route' => 'admin.jadwal.index', 'active' => 'admin.jadwal.*', 'icon' => 'calendar'],
         ['label' => 'Sertifikasi & Blangko', 'route' => 'placeholder', 'params' => ['title' => 'Sertifikasi & Blangko'], 'icon' => 'certificate'],
-        ['label' => 'Laporan & Rekapitulasi', 'route' => 'placeholder', 'params' => ['title' => 'Laporan & Rekapitulasi'], 'icon' => 'chart'],
+        ['label' => 'Laporan & Rekapitulasi', 'route' => 'admin.laporan.index', 'active' => 'admin.laporan.*', 'icon' => 'chart'],
     ],
 
     'asesor' => [

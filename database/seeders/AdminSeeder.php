@@ -16,6 +16,7 @@ class AdminSeeder extends Seeder
                 'name' => 'Administrator LSP',
                 'password' => Hash::make('password123'),
                 'role' => 'admin',
+                'tingkat_admin' => 'super_admin',
                 'status' => 'aktif',
                 'email_verified_at' => now(),
             ]
