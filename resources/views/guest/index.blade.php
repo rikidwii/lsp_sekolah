@@ -245,7 +245,7 @@
                     <!-- Action Buttons / CTA -->
                     <div class="flex flex-wrap items-center gap-4">
                         <a 
-                            href="{{ route('placeholder', ['title' => 'Tentang']) }}" 
+                            href="#about" 
                             class="inline-flex items-center gap-3 px-6 py-3.5 rounded-full bg-[#e8edf1] hover:bg-[#dfe5eb] text-slate-800 text-sm font-semibold transition-all duration-300 hover:scale-[1.03] hover:shadow-md active:scale-95"
                         >
                             <svg class="w-4 h-4 text-slate-800 shrink-0 transition-transform duration-300 group-hover:rotate-12" viewBox="0 0 24 24" fill="currentColor">
@@ -254,8 +254,8 @@
                             <span>Pelajari Lebih Lanjut</span>
                         </a>
 
-                        <a 
-                            href="{{ route('placeholder', ['title' => 'Skema']) }}" 
+                        <a
+                            href="{{ route('login') }}" 
                             class="inline-flex items-center gap-3 pl-2 pr-6 py-2 rounded-full bg-[#095446] hover:bg-[#074237] text-white text-sm font-semibold shadow-sm transition-all duration-300 hover:scale-[1.03] hover:shadow-lg active:scale-95"
                         >
                             <span class="w-8 h-8 rounded-full bg-white text-[#095446] flex items-center justify-center shrink-0 transition-transform duration-300 hover:rotate-45">
@@ -324,7 +324,7 @@
                         <div class="bg-white rounded-2xl p-3 shadow-[0_14px_34px_rgba(15,23,42,0.1)] border border-slate-100 absolute top-1/2 -translate-y-1/2 right-5 sm:right-8 z-10 w-[165px] sm:w-[235px] animate-float-delayed transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:-translate-y-[calc(50%+4px)]">
                             <div class="rounded-xl overflow-hidden bg-slate-100 aspect-[4/3.6] mb-2.5">
                                 <img 
-                                    src="{{ asset('images/hero/eko-prosojo.jpg') }}" 
+                                    src="{{ asset('images/hero/eko-prasojo.jpg') }}" 
                                     alt="Prof. Dr. Eko Prosojo" 
                                     class="w-full h-full object-cover object-top transition-transform duration-500 hover:scale-110"
                                 />
@@ -341,7 +341,7 @@
                         <div class="inline-flex items-center gap-2.5 bg-white rounded-full pl-1.5 pr-4 py-1.5 shadow-[0_10px_25px_rgba(15,23,42,0.1)] border border-slate-100 absolute bottom-7 left-4 sm:left-8 z-10 transition-all duration-300 hover:scale-105 hover:shadow-lg cursor-pointer">
                             <img 
                                 src="{{ asset('images/hero/saiful-mujani.jpg') }}" 
-                                alt="Prof. Saiful Mujani" 
+                                alt="Prof. Saiful Mujani"
                                 class="w-8 h-8 rounded-full object-cover shrink-0"
                             />
                             <span class="w-2 h-2 rounded-full bg-[#199e84] shrink-0 animate-pulse"></span>
@@ -476,7 +476,7 @@
                     <!-- Action Buttons -->
                     <div class="flex flex-wrap items-center gap-4">
                         <a 
-                            href="{{ route('placeholder', ['title' => 'Skema']) }}" 
+                            href="{{ route('login') }}" 
                             class="inline-flex items-center gap-4 pl-6 pr-2 py-2 rounded-full border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-900 text-sm font-semibold transition-all duration-300 shadow-2xs group"
                         >
                             <span>Jelajahi Skema</span>
@@ -534,7 +534,7 @@
                     ],
                     [
                         'label' => ['Penilaian', 'Terpusat'], 'top' => 'square', 'arrowLabel' => false, 'tileIcon' => false,
-                        'img'   => 'images/features/feature-left.jpg', // ganti dengan gambar khusus Penilaian bila sudah ada
+                        'img'   => 'images/features/feature-last.jpg', // ganti dengan gambar khusus Penilaian bila sudah ada
                         'icon'  => '<path d="m6 16 6-12 6 12"/><path d="M8 12h8"/><path d="m16 20 2 2 4-4"/>',
                         'texts' => [
                             ['Hasil Nilai', 'Pantau hasil asesmen dan status kompetensi secara langsung'],
@@ -640,7 +640,7 @@
         {{-- Baris atas: kartu gambar + judul --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
             <div style="--x:-48px;--y:0px" class="ck-reveal relative lg:col-span-5 rounded-[28px] overflow-hidden bg-slate-700 aspect-[4/3] lg:aspect-[400/254] group shadow-md">
-                <img src="{{ asset('images/cara-kerja/cara-kerja-hero.jpg') }}" alt="Persiapkan diri Anda"
+                <img src="{{ asset('images/hero/cara-kerja-hero.jpg') }}" alt="Persiapkan diri Anda"
                     class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
                 <div class="absolute inset-0" style="background:linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,.08) 60%, transparent)"></div>
 
@@ -652,7 +652,7 @@
                 <div class="absolute left-4 right-4 bottom-4 flex items-end justify-between gap-3">
                     <div>
                         <p class="text-white font-bold uppercase text-base sm:text-lg tracking-wide mb-3">Persiapkan Diri Anda</p>
-                        <a href="{{ route('placeholder', ['title' => 'Daftar']) }}" class="inline-flex items-center px-5 py-2 rounded-full border border-white/85 text-white text-xs font-semibold uppercase tracking-wide hover:bg-white hover:text-slate-900 transition-colors">Daftar Sekarang</a>
+                        <a href="{{ route('register') }}" class="inline-flex items-center px-5 py-2 rounded-full border border-white/85 text-white text-xs font-semibold uppercase tracking-wide hover:bg-white hover:text-slate-900 transition-colors">Daftar Sekarang</a>
                     </div>
                     <div class="flex gap-2 shrink-0">
                         {{-- Ganti href dengan kontak asli LSP --}}
