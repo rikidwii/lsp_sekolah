@@ -50,7 +50,7 @@ class DashboardAdminController extends Controller
                 'unit' => DB::table('unit_kompetensi')->count(),
             ],
             'sertifikat' => [
-                'total' => DB::table('sertifikat')->count(),
+                'total' => DB::table('sertifikat')->where('status', '!=', 'draf')->count(),
                 'aktif' => DB::table('sertifikat')->where('status', 'aktif')->count(),
                 'tahun_ini' => DB::table('sertifikat')->whereYear('tanggal_terbit', today()->year)->count(),
             ],

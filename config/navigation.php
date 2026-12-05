@@ -7,7 +7,7 @@ return [
         ['label' => 'Kelola Pengguna', 'route' => 'admin.pengguna.index', 'active' => 'admin.pengguna.*', 'icon' => 'users'],
         ['label' => 'Verifikasi Pendaftaran', 'route' => 'admin.verifikasi.index', 'active' => 'admin.verifikasi.*', 'icon' => 'user-check', 'dynamic_badge' => 'pending_asesor'],
         ['label' => 'Jadwal Asesmen', 'route' => 'admin.jadwal.index', 'active' => 'admin.jadwal.*', 'icon' => 'calendar'],
-        ['label' => 'Sertifikasi & Blangko', 'route' => 'placeholder', 'params' => ['title' => 'Sertifikasi & Blangko'], 'icon' => 'certificate'],
+['label' => 'Sertifikat & Blangko', 'route' => 'admin.sertifikat.index', 'active' => 'admin.sertifikat.*', 'icon' => 'certificate'],
         ['label' => 'Laporan & Rekapitulasi', 'route' => 'admin.laporan.index', 'active' => 'admin.laporan.*', 'icon' => 'chart'],
     ],
 

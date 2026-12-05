@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\ProfilController;
 use App\Http\Controllers\Admin\JadwalAsesmenController;
 use App\Http\Controllers\Admin\DashboardAdminController;
 use App\Http\Controllers\Admin\LaporanController;
+use App\Http\Controllers\Admin\SertifikatController;
 
 Route::name('guest.')->group(function () {
     Route::get('/', fn () => view('guest.index'))->name('index');
@@ -68,6 +69,11 @@ Route::middleware('auth')->group(function () {
         Route::resource('jadwal', JadwalAsesmenController::class)
             ->only(['index', 'create', 'store', 'edit', 'update'])
             ->parameters(['jadwal' => 'jadwal']);
+            
+        Route::get('/sertifikat/ekspor', [SertifikatController::class, 'ekspor'])->name('sertifikat.ekspor');
+        Route::resource('sertifikat', SertifikatController::class)
+            ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+            ->parameters(['sertifikat' => 'sertifikat']);
 
         Route::resource('skema', SkemaSertifikasiController::class)
             ->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'])

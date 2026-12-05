@@ -30,6 +30,9 @@ class CatatAktivitasAdmin
         'admin.jadwal.store' => 'Membuat jadwal asesmen',
         'admin.jadwal.update' => 'Memperbarui jadwal asesmen',
         'admin.jadwal.batal' => 'Membatalkan jadwal asesmen',
+        'admin.sertifikat.store' => 'Menambahkan sertifikat asesi',
+        'admin.sertifikat.update' => 'Memperbarui sertifikat asesi',
+        'admin.sertifikat.destroy' => 'Menghapus draf sertifikat',
     ];
 
     public function handle(Request $request, Closure $next): Response

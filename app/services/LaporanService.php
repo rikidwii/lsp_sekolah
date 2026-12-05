@@ -97,7 +97,8 @@ class LaporanService
         $nilai = array_filter([$teori, $praktik], fn ($v) => $v !== null);
         $rata = $nilai ? round(array_sum($nilai) / count($nilai), 1) : null;
 
-        $sertifikat = DB::table('sertifikat')
+         $sertifikat = DB::table('sertifikat')
+            ->where('status', '!=', 'draf')
             ->whereIn('penilaian_id', $this->dasar($f)->select('p.id'))
             ->count();
 

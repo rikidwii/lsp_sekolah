@@ -31,6 +31,9 @@ $paths = [
     'alert' => 'M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
     'download' => 'M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3M12 4v12m0 0l-4-4m4 4l4-4',
     'printer' => 'M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a1 1 0 011-1h16a1 1 0 011 1v6a1 1 0 01-1 1h-2M7 14h10v7H7v-7z',
+    'upload' => 'M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3M12 16V4m0 0l-4 4m4-4l4 4',
+    'arrow-down' => 'M12 5v14m0 0l-5-5m5 5l5-5',
+    'arrow-left' => 'M19 12H5m0 0l6-6m-6 6l6 6',
 ];
 $d = $paths[$name] ?? $paths['grid'];
 @endphp
