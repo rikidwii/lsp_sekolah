@@ -1,13 +1,18 @@
+
 <?php
 
-use App\Http\Controllers\Admin\VerifikasiPendaftaranController;
-use App\Http\Controllers\Asesi\SkemaController;
-use App\Http\Controllers\Asesor\AsesiController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\Auth\RegisterController;
+use Illuminate\Support\Facades\Route;
+
+// Controllers umum
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PlaceholderController;
-use Illuminate\Support\Facades\Route;
+
+// Authentication
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+
+// Admin Controllers
+use App\Http\Controllers\Admin\VerifikasiPendaftaranController;
 use App\Http\Controllers\Admin\SkemaSertifikasiController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Admin\PengaturanController;
@@ -15,11 +20,29 @@ use App\Http\Controllers\Admin\ProfilController;
 use App\Http\Controllers\Admin\JadwalAsesmenController;
 use App\Http\Controllers\Admin\DashboardAdminController;
 use App\Http\Controllers\Admin\LaporanController;
-use App\Http\Controllers\Admin\SertifikatController;
+use App\Http\Controllers\Admin\SertifikatController as AdminSertifikatController;
+
+// Asesi Controllers
+use App\Http\Controllers\Asesi\SkemaController;
+use App\Http\Controllers\Asesi\AsesiDashboardController;
+use App\Http\Controllers\Asesi\JadwalController;
+use App\Http\Controllers\Asesi\HasilController;
+use App\Http\Controllers\Asesi\SertifikatController as AsesiSertifikatController;
+
+// Asesor Controllers
+use App\Http\Controllers\Asesor\AsesiController;
+
+// ========================================
+// GUEST
+// ========================================
 
 Route::name('guest.')->group(function () {
     Route::get('/', fn () => view('guest.index'))->name('index');
 });
+
+// ========================================
+// AUTHENTICATION
+// ========================================
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -30,63 +53,196 @@ Route::middleware('guest')->group(function () {
     Route::post('/register/asesor', [RegisterController::class, 'storeAsesor'])->name('register.asesor');
 });
 
-Route::get('/register/berhasil', [RegisterController::class, 'success'])->name('register.success');
-Route::get('/register/menunggu-verifikasi', [RegisterController::class, 'pending'])->name('register.pending');
+Route::get('/register/berhasil', [RegisterController::class, 'success'])
+    ->name('register.success');
 
-Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+Route::get('/register/menunggu-verifikasi', [RegisterController::class, 'pending'])
+    ->name('register.pending');
+
+Route::post('/logout', [LoginController::class, 'destroy'])
+    ->name('logout');
+
+// ========================================
+// AUTHENTICATED USERS
+// ========================================
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'redirectHome'])->name('dashboard');
-    Route::get('/coming-soon', [PlaceholderController::class, 'show'])->name('placeholder');
 
-           Route::middleware(['role:admin', 'audit'])->prefix('admin')->name('admin.')->group(function () {
-                Route::get('/dashboard', DashboardAdminController::class)->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'redirectHome'])
+        ->name('dashboard');
 
-        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
-        Route::get('/laporan/ekspor', [LaporanController::class, 'ekspor'])->name('laporan.ekspor');
+    Route::get('/coming-soon', [PlaceholderController::class, 'show'])
+        ->name('placeholder');
 
-        Route::get('/verifikasi-pendaftaran', [VerifikasiPendaftaranController::class, 'index'])->name('verifikasi.index');
-        Route::post('/verifikasi-pendaftaran/massal', [VerifikasiPendaftaranController::class, 'bulk'])->name('verifikasi.bulk');
-        Route::get('/verifikasi-pendaftaran/{asesorProfile}', [VerifikasiPendaftaranController::class, 'show'])->name('verifikasi.show');
-        Route::patch('/verifikasi-pendaftaran/{asesorProfile}/approve', [VerifikasiPendaftaranController::class, 'approve'])->name('verifikasi.approve');
-        Route::patch('/verifikasi-pendaftaran/{asesorProfile}/reject', [VerifikasiPendaftaranController::class, 'reject'])->name('verifikasi.reject');
-        Route::patch('/verifikasi-pendaftaran/{asesorProfile}/revisi', [VerifikasiPendaftaranController::class, 'revisi'])->name('verifikasi.revisi');
+    // ========================================
+    // ADMIN
+    // ========================================
 
-        Route::get('/pengguna', [PenggunaController::class, 'index'])->name('pengguna.index');
-        Route::patch('/pengguna/{user}/status', [PenggunaController::class, 'toggleStatus'])->name('pengguna.status');
-        Route::patch('/pengguna/{user}/reset-sandi', [PenggunaController::class, 'resetSandi'])->name('pengguna.reset');
-        Route::delete('/pengguna/{user}', [PenggunaController::class, 'destroy'])->name('pengguna.destroy');
+    Route::middleware(['role:admin', 'audit'])
+        ->prefix('admin')
+        ->name('admin.')
+        ->group(function () {
 
-        Route::get('/profil', [ProfilController::class, 'show'])->name('profil');
-        Route::patch('/profil', [ProfilController::class, 'update'])->name('profil.update');
-        Route::patch('/profil/sandi', [ProfilController::class, 'sandi'])->name('profil.sandi');
-        Route::post('/profil/foto', [ProfilController::class, 'foto'])->name('profil.foto');
-        Route::delete('/profil/foto', [ProfilController::class, 'hapusFoto'])->name('profil.foto.hapus');
+            Route::get('/dashboard', DashboardAdminController::class)
+                ->name('dashboard');
 
-        Route::get('/pengaturan', [PengaturanController::class, 'edit'])->name('pengaturan');
-        Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
-        Route::patch('/jadwal/{jadwal}/batal', [JadwalAsesmenController::class, 'batal'])->name('jadwal.batal');
-        Route::resource('jadwal', JadwalAsesmenController::class)
-            ->only(['index', 'create', 'store', 'edit', 'update'])
-            ->parameters(['jadwal' => 'jadwal']);
-            
-        Route::get('/sertifikat/ekspor', [SertifikatController::class, 'ekspor'])->name('sertifikat.ekspor');
-        Route::resource('sertifikat', SertifikatController::class)
-            ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
-            ->parameters(['sertifikat' => 'sertifikat']);
+            // Laporan
+            Route::get('/laporan', [LaporanController::class, 'index'])
+                ->name('laporan.index');
 
-        Route::resource('skema', SkemaSertifikasiController::class)
-            ->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'])
-            ->parameters(['skema' => 'skema']);
-    });
+            Route::get('/laporan/ekspor', [LaporanController::class, 'ekspor'])
+                ->name('laporan.ekspor');
 
-    Route::middleware('role:asesor')->prefix('asesor')->name('asesor.')->group(function () {
-        Route::get('/dashboard', [DashboardController::class, 'asesor'])->name('dashboard');
-        Route::get('/daftar-asesi', [AsesiController::class, 'index'])->name('asesi.index');
-    });
+            // Verifikasi pendaftaran
+            Route::get('/verifikasi-pendaftaran', [VerifikasiPendaftaranController::class, 'index'])
+                ->name('verifikasi.index');
 
-    Route::middleware('role:asesi')->prefix('asesi')->name('asesi.')->group(function () {
-        Route::get('/dashboard', [DashboardController::class, 'asesi'])->name('dashboard');
-        Route::get('/skema', [SkemaController::class, 'index'])->name('skema.index');
-    });
+            Route::post('/verifikasi-pendaftaran/massal', [VerifikasiPendaftaranController::class, 'bulk'])
+                ->name('verifikasi.bulk');
+
+            Route::get('/verifikasi-pendaftaran/{asesorProfile}', [VerifikasiPendaftaranController::class, 'show'])
+                ->name('verifikasi.show');
+
+            Route::patch('/verifikasi-pendaftaran/{asesorProfile}/approve', [VerifikasiPendaftaranController::class, 'approve'])
+                ->name('verifikasi.approve');
+
+            Route::patch('/verifikasi-pendaftaran/{asesorProfile}/reject', [VerifikasiPendaftaranController::class, 'reject'])
+                ->name('verifikasi.reject');
+
+            Route::patch('/verifikasi-pendaftaran/{asesorProfile}/revisi', [VerifikasiPendaftaranController::class, 'revisi'])
+                ->name('verifikasi.revisi');
+
+            // Pengguna
+            Route::get('/pengguna', [PenggunaController::class, 'index'])
+                ->name('pengguna.index');
+
+            Route::patch('/pengguna/{user}/status', [PenggunaController::class, 'toggleStatus'])
+                ->name('pengguna.status');
+
+            Route::patch('/pengguna/{user}/reset-sandi', [PenggunaController::class, 'resetSandi'])
+                ->name('pengguna.reset');
+
+            Route::delete('/pengguna/{user}', [PenggunaController::class, 'destroy'])
+                ->name('pengguna.destroy');
+
+            // Profil
+            Route::get('/profil', [ProfilController::class, 'show'])
+                ->name('profil');
+
+            Route::patch('/profil', [ProfilController::class, 'update'])
+                ->name('profil.update');
+
+            Route::patch('/profil/sandi', [ProfilController::class, 'sandi'])
+                ->name('profil.sandi');
+
+            Route::post('/profil/foto', [ProfilController::class, 'foto'])
+                ->name('profil.foto');
+
+            Route::delete('/profil/foto', [ProfilController::class, 'hapusFoto'])
+                ->name('profil.foto.hapus');
+
+            // Pengaturan
+            Route::get('/pengaturan', [PengaturanController::class, 'edit'])
+                ->name('pengaturan');
+
+            Route::put('/pengaturan', [PengaturanController::class, 'update'])
+                ->name('pengaturan.update');
+
+            // Jadwal asesmen
+            Route::patch('/jadwal/{jadwal}/batal', [JadwalAsesmenController::class, 'batal'])
+                ->name('jadwal.batal');
+
+            Route::resource('jadwal', JadwalAsesmenController::class)
+                ->only(['index', 'create', 'store', 'edit', 'update'])
+                ->parameters(['jadwal' => 'jadwal']);
+
+            // Sertifikat Admin
+            Route::get('/sertifikat/ekspor', [AdminSertifikatController::class, 'ekspor'])
+                ->name('sertifikat.ekspor');
+
+            Route::resource('sertifikat', AdminSertifikatController::class)
+                ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+                ->parameters(['sertifikat' => 'sertifikat']);
+
+            // Skema sertifikasi
+            Route::resource('skema', SkemaSertifikasiController::class)
+                ->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'])
+                ->parameters(['skema' => 'skema']);
+        });
+
+    // ========================================
+    // ASESOR
+    // ========================================
+
+    Route::middleware('role:asesor')
+        ->prefix('asesor')
+        ->name('asesor.')
+        ->group(function () {
+
+            Route::get('/dashboard', [DashboardController::class, 'asesor'])
+                ->name('dashboard');
+
+            Route::get('/daftar-asesi', [AsesiController::class, 'index'])
+                ->name('asesi.index');
+        });
+
+    // ========================================
+    // ASESI
+    // ========================================
+
+    Route::middleware('role:asesi')
+        ->prefix('asesi')
+        ->name('asesi.')
+        ->group(function () {
+
+            // Dashboard
+            Route::get('/dashboard', [AsesiDashboardController::class, 'index'])
+                ->name('dashboard');
+
+            Route::post('/notifikasi/baca', [AsesiDashboardController::class, 'bacaSemua'])
+                ->name('notifikasi.baca');
+
+            // Skema sertifikasi
+            Route::get('/skema', [SkemaController::class, 'index'])
+                ->name('skema.index');
+
+            Route::get('/skema/daftar', [SkemaController::class, 'daftar'])
+                ->name('skema.daftar');
+
+            Route::post('/skema/daftar', [SkemaController::class, 'store'])
+                ->name('skema.daftar.store');
+
+            Route::get('/skema/detail/{skema}', [SkemaController::class, 'detail'])
+                ->name('skema.detail');
+
+            Route::get('/skema/{kode}/transkrip', [SkemaController::class, 'transkrip'])
+                ->name('skema.transkrip');
+
+            Route::get('/skema/{kode}/sertifikat', [SkemaController::class, 'sertifikat'])
+                ->name('skema.sertifikat');
+
+            // Jadwal
+            Route::get('/jadwal', [JadwalController::class, 'index'])
+                ->name('jadwal.index');
+
+            // Hasil asesmen
+            Route::get('/hasil', [HasilController::class, 'index'])
+                ->name('hasil.index');
+
+            Route::get('/hasil/{id}', [HasilController::class, 'show'])
+                ->name('hasil.show');
+
+            Route::get('/hasil/{id}/transkrip', [HasilController::class, 'transkrip'])
+                ->name('hasil.transkrip');
+
+            // Sertifikat Asesi
+            Route::get('/sertifikat', [AsesiSertifikatController::class, 'index'])
+                ->name('sertifikat.index');
+
+            Route::get('/sertifikat/{sertifikat}/lihat', [AsesiSertifikatController::class, 'lihat'])
+                ->name('sertifikat.lihat');
+
+            Route::get('/sertifikat/{sertifikat}/unduh', [AsesiSertifikatController::class, 'unduh'])
+                ->name('sertifikat.unduh');
+        });
 });

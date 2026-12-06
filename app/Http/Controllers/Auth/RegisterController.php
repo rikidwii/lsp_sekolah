@@ -34,6 +34,7 @@ class RegisterController extends Controller
         AsesiProfile::create([
             'user_id' => $user->id,
             'asal_sekolah' => $request->asal_sekolah,
+            'nis_nisn'     => $request->nis_nisn,
         ]);
 
         $idAsesi = 'ASI-'.now()->format('Y').'-'.str_pad($user->id, 5, '0', STR_PAD_LEFT);

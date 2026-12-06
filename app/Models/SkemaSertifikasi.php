@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -29,10 +30,25 @@ class SkemaSertifikasi extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'kode_skema', 'nama_skema', 'kategori', 'jenis_skema', 'deskripsi',
-        'peluang_karir', 'kuota_gelombang', 'tanggal_pelaksanaan', 'waktu_mulai',
-        'batas_daftar', 'file_silabus', 'persyaratan_dokumen',
-        'status', 'dibuat_oleh', 'diperbarui_oleh', 'diperbarui_pada',
+        'kode_skema',
+        'nama_skema',
+        'jenis_skema',
+        'tipe',
+        'kategori',
+        'deskripsi',
+        'peluang_karir',
+        'kuota_gelombang',
+        'tanggal_pelaksanaan',
+        'waktu_mulai',
+        'durasi_ujian',
+        'biaya',
+        'batas_daftar',
+        'file_silabus',
+        'persyaratan_dokumen',
+        'status',
+        'dibuat_oleh',
+        'diperbarui_oleh',
+        'diperbarui_pada',
     ];
 
     protected $casts = [
@@ -41,12 +57,15 @@ class SkemaSertifikasi extends Model
         'peluang_karir' => 'array',
         'persyaratan_dokumen' => 'array',
         'diperbarui_pada' => 'datetime',
+        'biaya' => 'decimal:2',
         'created_at' => 'datetime',
     ];
 
     public function getJenisLabelAttribute(): string
     {
-        return $this->jenis_skema === 'kkni' ? 'KKNI' : ucfirst((string) $this->jenis_skema);
+        return $this->jenis_skema === 'kkni'
+            ? 'KKNI'
+            : ucfirst((string) $this->jenis_skema);
     }
 
     public function pembuat(): BelongsTo
@@ -66,6 +85,27 @@ class SkemaSertifikasi extends Model
 
     public function asesor(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'skema_asesor', 'skema_id', 'asesor_id');
+        return $this->belongsToMany(
+            User::class,
+            'skema_asesor',
+            'skema_id',
+            'asesor_id'
+        );
+    }
+
+    public function pendaftaran(): HasMany
+    {
+        return $this->hasMany(Pendaftaran::class, 'skema_id');
+    }
+
+    public function jadwal(): HasMany
+    {
+        return $this->hasMany(JadwalAsesmen::class, 'skema_id');
+    }
+
+    public function unit(): HasMany
+    {
+        return $this->hasMany(UnitKompetensi::class, 'skema_id')
+            ->orderBy('urutan');
     }
 }

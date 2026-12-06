@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -35,10 +36,27 @@ class JadwalAsesmen extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'skema_id', 'asesor_id', 'tempat_uji_id', 'asesor_pendamping_id', 'kategori', 'sesi',
-        'tanggal', 'jam_mulai', 'jam_selesai', 'lokasi', 'moda', 'alokasi_meja', 'kuota',
-        'instruksi_peserta', 'catatan_logistik', 'status', 'kirim_undangan',
-        'terbitkan_surat_tugas', 'tampilkan_banner', 'diterbitkan_pada', 'dibuat_oleh',
+        'skema_id',
+        'asesor_id',
+        'tempat_uji_id',
+        'asesor_pendamping_id',
+        'kategori',
+        'sesi',
+        'tanggal',
+        'jam_mulai',
+        'jam_selesai',
+        'lokasi',
+        'moda',
+        'alokasi_meja',
+        'kuota',
+        'instruksi_peserta',
+        'catatan_logistik',
+        'status',
+        'kirim_undangan',
+        'terbitkan_surat_tugas',
+        'tampilkan_banner',
+        'diterbitkan_pada',
+        'dibuat_oleh',
     ];
 
     protected $casts = [

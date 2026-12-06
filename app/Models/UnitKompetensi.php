@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -12,8 +13,13 @@ class UnitKompetensi extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'skema_id', 'kode_unit', 'judul_unit', 'standar_rujukan',
-        'jumlah_elemen', 'kriteria_penilaian', 'urutan',
+        'skema_id',
+        'kode_unit',
+        'judul_unit',
+        'standar_rujukan',
+        'jumlah_elemen',
+        'kriteria_penilaian',
+        'urutan',
     ];
 
     public function skema(): BelongsTo
