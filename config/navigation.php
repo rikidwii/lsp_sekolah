@@ -7,7 +7,7 @@ return [
         ['label' => 'Kelola Pengguna', 'route' => 'admin.pengguna.index', 'active' => 'admin.pengguna.*', 'icon' => 'users'],
         ['label' => 'Verifikasi Pendaftaran', 'route' => 'admin.verifikasi.index', 'active' => 'admin.verifikasi.*', 'icon' => 'user-check', 'dynamic_badge' => 'pending_asesor'],
         ['label' => 'Jadwal Asesmen', 'route' => 'admin.jadwal.index', 'active' => 'admin.jadwal.*', 'icon' => 'calendar'],
-['label' => 'Sertifikat & Blangko', 'route' => 'admin.sertifikat.index', 'active' => 'admin.sertifikat.*', 'icon' => 'certificate'],
+        ['label' => 'Sertifikat & Blangko', 'route' => 'admin.sertifikat.index', 'active' => 'admin.sertifikat.*', 'icon' => 'certificate'],
         ['label' => 'Laporan & Rekapitulasi', 'route' => 'admin.laporan.index', 'active' => 'admin.laporan.*', 'icon' => 'chart'],
     ],
 
@@ -15,7 +15,7 @@ return [
         ['label' => 'Dashboard', 'route' => 'asesor.dashboard.index', 'icon' => 'grid'],
         ['label' => 'Daftar Asesi', 'route' => 'asesor.asesi.index', 'icon' => 'users', 'dynamic_badge' => 'total_asesi'],
         ['label' => 'Jadwal Asesmen', 'route' => 'asesor.jadwal.index', 'params' => ['title' => 'Jadwal Asesmen'], 'icon' => 'calendar', 'dot' => true],
-        ['label' => 'Riwayat Penilaian', 'route' => 'placeholder', 'params' => ['title' => 'Riwayat Penilaian'], 'icon' => 'clipboard'],
+        ['label' => 'Riwayat Penilaian', 'route' => 'asesor.riwayat.index', 'params' => ['title' => 'Riwayat Penilaian'], 'icon' => 'clipboard'],
     ],
 
     'asesi' => [

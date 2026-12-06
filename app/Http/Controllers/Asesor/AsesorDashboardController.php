@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Asesor;
 
 use App\Http\Controllers\Controller;
+use App\Models\JadwalAsesmen;
+use App\Models\Penilaian;
+use App\Models\PesertaJadwal;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -11,124 +15,149 @@ class AsesorDashboardController extends Controller
     public function index(Request $request)
     {
         Carbon::setLocale('id');
+        $tz = 'Asia/Jakarta';
+        $now = Carbon::now($tz);
+        $todayStr = $now->toDateString();
 
         $user = $request->user();
-        $namaAsesor = $user?->name ?? 'Budi Santoso, M.Kom';
-        $noReg = $user?->asesorProfile?->no_registrasi ?? 'MET.000.002819 2021';
-        $bidang = $user?->asesorProfile?->bidang ?? 'TIK & Rekayasa Perangkat Lunak';
+        $profile = $user?->asesorProfile;
+
+        $namaAsesor = $user?->name ?? 'Asesor LSP';
+        $noReg = $profile?->no_registrasi_bnsp ?: 'Belum Terdaftar';
+        $bidang = $profile?->instansi_asal ?: 'Lembaga Sertifikasi Profesi Sekolah';
+
+        $asesiAktif = User::where('role', 'asesi')->count();
+
+        $jadwalAsesorQuery = JadwalAsesmen::with(['skema', 'pesertaJadwal.penilaian', 'pesertaJadwal.pendaftaran'])
+            ->where(function ($q) use ($user) {
+                if ($user) {
+                    $q->where('asesor_id', $user->id)->orWhereNull('asesor_id');
+                }
+            });
+
+        $jadwalHariIniRows = (clone $jadwalAsesorQuery)
+            ->whereDate('tanggal', $todayStr)
+            ->orderBy('jam_mulai')
+            ->get();
+
+        $jadwalHariIniCount = $jadwalHariIniRows->count();
+        $sesiPagi = $jadwalHariIniRows->filter(fn ($j) => substr((string) $j->jam_mulai, 0, 5) < '12:00')->count();
+        $sesiSiang = max(0, $jadwalHariIniCount - $sesiPagi);
+
+        $pesertaJadwalIds = PesertaJadwal::whereHas('jadwal', function ($q) use ($user) {
+            if ($user) {
+                $q->where('asesor_id', $user->id)->orWhereNull('asesor_id');
+            }
+        })->pluck('id');
+
+        $penilaianRows = Penilaian::whereIn('peserta_jadwal_id', $pesertaJadwalIds)->get();
+        $penilaianSelesai = $penilaianRows->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten'])->count();
+        $totalPesertaTerjadwal = $pesertaJadwalIds->count();
+        $belumDinilai = max(0, $totalPesertaTerjadwal - $penilaianSelesai);
 
         $ringkasan = [
-            'asesi_aktif' => 142,
-            'kenaikan_asesi' => '+12% dari bulan lalu',
-            'jadwal_hari_ini' => 8,
-            'rincian_jadwal' => '4 Sesi Pagi • 4 Sesi Siang',
-            'penilaian_selesai' => 89,
-            'catatan_selesai' => 'Minggu ini • Tersinkronisasi',
-            'belum_dinilai' => 12,
-            'catatan_belum' => 'Perlu tindakan segera',
+            'asesi_aktif' => $asesiAktif,
+            'kenaikan_asesi' => 'Data aktif sistem LSP',
+            'jadwal_hari_ini' => $jadwalHariIniCount,
+            'rincian_jadwal' => "{$sesiPagi} Sesi Pagi • {$sesiSiang} Sesi Siang",
+            'penilaian_selesai' => $penilaianSelesai,
+            'catatan_selesai' => 'Tersinkronisasi database',
+            'belum_dinilai' => $belumDinilai,
+            'catatan_belum' => $belumDinilai > 0 ? 'Perlu tindakan penilaian' : 'Semua peserta telah dinilai',
         ];
 
         $tahunTersedia = ['2024', '2025', '2026'];
-        $tahunAktif = in_array((string) $request->query('tahun', '2024'), $tahunTersedia, true)
-            ? (string) $request->query('tahun', '2024')
-            : '2024';
+        $tahunAktif = in_array((string) $request->query('tahun', $now->format('Y')), $tahunTersedia, true)
+            ? (string) $request->query('tahun', $now->format('Y'))
+            : '2026';
 
-        $statistikTahunan = [
-            '2024' => [
-                'bulan_aktif_label' => 'Oktober (Asesmen Berjalan)',
-                'bulan_aktif_index' => 5, // Okt (indeks 0..7 pada Mei..Des)
-                'tooltip_bulan' => 'Oktober 2024',
-                'tooltip_total' => 44,
-                'tooltip_kelulusan' => '92.5%',
-                'bulan' => [
-                    ['label' => 'Mei', 'total' => 36, 'kompeten' => 16],
-                    ['label' => 'Jun', 'total' => 25, 'kompeten' => 12],
-                    ['label' => 'Jul', 'total' => 21, 'kompeten' => 13],
-                    ['label' => 'Agu', 'total' => 39, 'kompeten' => 23],
-                    ['label' => 'Sep', 'total' => 29, 'kompeten' => 11],
-                    ['label' => 'Okt', 'total' => 44, 'kompeten' => 30],
-                    ['label' => 'Nov', 'total' => 35, 'kompeten' => 16],
-                    ['label' => 'Des', 'total' => 26, 'kompeten' => 11],
-                ],
-            ],
-            '2025' => [
-                'bulan_aktif_label' => 'Oktober (Asesmen Berjalan)',
-                'bulan_aktif_index' => 5,
-                'tooltip_bulan' => 'Oktober 2025',
-                'tooltip_total' => 48,
-                'tooltip_kelulusan' => '94.0%',
-                'bulan' => [
-                    ['label' => 'Mei', 'total' => 32, 'kompeten' => 18],
-                    ['label' => 'Jun', 'total' => 28, 'kompeten' => 15],
-                    ['label' => 'Jul', 'total' => 24, 'kompeten' => 14],
-                    ['label' => 'Agu', 'total' => 41, 'kompeten' => 25],
-                    ['label' => 'Sep', 'total' => 33, 'kompeten' => 17],
-                    ['label' => 'Okt', 'total' => 48, 'kompeten' => 32],
-                    ['label' => 'Nov', 'total' => 37, 'kompeten' => 20],
-                    ['label' => 'Des', 'total' => 30, 'kompeten' => 16],
-                ],
-            ],
-            '2026' => [
-                'bulan_aktif_label' => 'November (Asesmen Berjalan)',
-                'bulan_aktif_index' => 6,
-                'tooltip_bulan' => 'November 2026',
-                'tooltip_total' => 52,
-                'tooltip_kelulusan' => '95.0%',
-                'bulan' => [
-                    ['label' => 'Mei', 'total' => 34, 'kompeten' => 19],
-                    ['label' => 'Jun', 'total' => 30, 'kompeten' => 17],
-                    ['label' => 'Jul', 'total' => 27, 'kompeten' => 16],
-                    ['label' => 'Agu', 'total' => 42, 'kompeten' => 27],
-                    ['label' => 'Sep', 'total' => 35, 'kompeten' => 20],
-                    ['label' => 'Okt', 'total' => 46, 'kompeten' => 31],
-                    ['label' => 'Nov', 'total' => 52, 'kompeten' => 35],
-                    ['label' => 'Des', 'total' => 38, 'kompeten' => 24],
-                ],
-            ],
+        $labelBulan = [
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
         ];
 
-        $jadwalTerdekat = [
-            [
-                'tanggal' => '25',
-                'bulan' => 'OKT',
-                'skema' => 'Skema Junior Web Developer',
-                'badge' => 'Siap Diuji',
-                'badge_type' => 'success',
-                'waktu' => '08:00 - 10:00 WIB',
-                'lokasi' => 'Lab Komputer RPL A',
-                'metode' => 'offline',
-                'jumlah_asesi' => 24,
-            ],
-            [
-                'tanggal' => '25',
-                'bulan' => 'OKT',
-                'skema' => 'Skema Desain Grafis Muda',
-                'badge' => 'Siap Diuji',
-                'badge_type' => 'success',
-                'waktu' => '10:30 - 12:30 WIB',
-                'lokasi' => 'Lab Multimedia',
-                'metode' => 'offline',
-                'jumlah_asesi' => 18,
-            ],
-            [
-                'tanggal' => '26',
-                'bulan' => 'OKT',
-                'skema' => 'Skema Network Administrator',
-                'badge' => 'H-1',
-                'badge_type' => 'warning',
-                'waktu' => '09:00 - 11:30 WIB',
-                'lokasi' => 'Google Meet / Daring',
-                'metode' => 'online',
-                'jumlah_asesi' => 15,
-            ],
-        ];
+        $statistikTahunan = [];
+        foreach ($tahunTersedia as $th) {
+            $bulanList = [];
+            foreach ($labelBulan as $blnNum => $blnLabel) {
+                $pBulan = Penilaian::whereIn('peserta_jadwal_id', $pesertaJadwalIds)
+                    ->whereYear('tanggal_penilaian', (int) $th)
+                    ->whereMonth('tanggal_penilaian', $blnNum)
+                    ->get();
+
+                $totalBln = $pBulan->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten'])->count();
+                $kompetenBln = $pBulan->where('status_kelulusan', 'kompeten')->count();
+
+                $bulanList[] = [
+                    'label' => $blnLabel,
+                    'total' => $totalBln,
+                    'kompeten' => $kompetenBln,
+                ];
+            }
+
+            $idxAktif = $th === $now->format('Y')
+                ? max(0, min(7, (int) $now->format('n') - 5))
+                : 5;
+
+            $itemAktif = $bulanList[$idxAktif] ?? ['label' => 'Okt', 'total' => 0, 'kompeten' => 0];
+            $kelulusanBln = $itemAktif['total'] > 0
+                ? round(($itemAktif['kompeten'] / $itemAktif['total']) * 100, 1) . '%'
+                : '0%';
+
+            $statistikTahunan[$th] = [
+                'bulan_aktif_label' => ($itemAktif['label'] ?? 'Periode') . ' (Asesmen Berjalan)',
+                'bulan_aktif_index' => $idxAktif,
+                'tooltip_bulan' => ($itemAktif['label'] ?? 'Periode') . ' ' . $th,
+                'tooltip_total' => $itemAktif['total'],
+                'tooltip_kelulusan' => $kelulusanBln,
+                'bulan' => $bulanList,
+            ];
+        }
+
+        $jadwalTerdekat = (clone $jadwalAsesorQuery)
+            ->whereDate('tanggal', '>=', $todayStr)
+            ->orderBy('tanggal')
+            ->orderBy('jam_mulai')
+            ->limit(3)
+            ->get()
+            ->map(function (JadwalAsesmen $jd) use ($todayStr, $tz) {
+                $tgl = Carbon::parse($jd->tanggal, $tz);
+                $isToday = $jd->tanggal?->toDateString() === $todayStr;
+                $lokasiText = (string) ($jd->lokasi ?? 'TUK / Lab');
+                $isOnline = str_contains(mb_strtolower($lokasiText), 'meet')
+                    || str_contains(mb_strtolower($lokasiText), 'zoom')
+                    || str_contains(mb_strtolower($lokasiText), 'daring')
+                    || str_contains(mb_strtolower($lokasiText), 'online');
+
+                $jumlahPeserta = $jd->pesertaJadwal->count();
+
+                return [
+                    'tanggal' => $tgl->format('d'),
+                    'bulan' => mb_strtoupper($tgl->locale('id')->translatedFormat('M')),
+                    'skema' => $jd->skema?->nama_skema ?? 'Skema Sertifikasi',
+                    'badge' => $isToday ? 'Siap Diuji' : 'Terjadwal',
+                    'badge_type' => $isToday ? 'success' : 'warning',
+                    'waktu' => substr((string) $jd->jam_mulai, 0, 5) . ' - ' . substr((string) $jd->jam_selesai, 0, 5) . ' WIB',
+                    'lokasi' => $lokasiText,
+                    'metode' => $isOnline ? 'online' : 'offline',
+                    'jumlah_asesi' => $jumlahPeserta > 0 ? $jumlahPeserta : (int) ($jd->kuota ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $kompetenTotal = $penilaianRows->where('status_kelulusan', 'kompeten')->count();
+        $belumKompetenTotal = $penilaianRows->where('status_kelulusan', 'belum_kompeten')->count();
+        $sedangProsesTotal = $belumDinilai;
+        $totalGabungan = $kompetenTotal + $sedangProsesTotal + $belumKompetenTotal;
+        $persenLulus = $totalGabungan > 0 ? (int) round(($kompetenTotal / $totalGabungan) * 100) : 0;
 
         $statusKelulusan = [
-            'persentase' => 65,
+            'persentase' => $persenLulus,
             'label_tengah' => 'Lulus',
-            'kompeten' => 58,
-            'sedang_proses' => 18,
-            'belum_kompeten' => 13,
+            'kompeten' => $kompetenTotal,
+            'sedang_proses' => $sedangProsesTotal,
+            'belum_kompeten' => $belumKompetenTotal,
         ];
 
         return view('asesor.dashboard.index', [
@@ -136,7 +165,7 @@ class AsesorDashboardController extends Controller
             'namaAsesor' => $namaAsesor,
             'noReg' => $noReg,
             'bidang' => $bidang,
-            'tanggalHeader' => 'Selasa, 25 Okt 2026',
+            'tanggalHeader' => $now->locale('id')->translatedFormat('l, j M Y'),
             'ringkasan' => $ringkasan,
             'tahunTersedia' => $tahunTersedia,
             'tahunAktif' => $tahunAktif,

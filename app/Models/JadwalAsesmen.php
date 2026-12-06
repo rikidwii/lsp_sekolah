@@ -9,19 +9,43 @@ use Illuminate\Support\Carbon;
 
 class JadwalAsesmen extends Model
 {
-    /** Batas beban yang ditampilkan di kartu asesor (hanya informasi, tidak memblokir). */
+    /** Batas beban yang ditampilkan di kartu asesor. */
     public const MAKS_SESI_ASESOR_PER_BULAN = 6;
 
     public const KATEGORI = [
-        'reguler' => ['label' => 'Uji Reguler', 'ket' => 'Siswa Angkatan Terjadwal SMK', 'tag' => 'DIPRIORITASKAN'],
-        'remedial' => ['label' => 'Remedial', 'ket' => 'Uji Ulang Unit Belum Kompeten', 'tag' => 'RE-ASESMEN'],
-        'mandiri' => ['label' => 'Mandiri', 'ket' => 'Peserta Alumni / Profesi', 'tag' => 'JALUR UMUM'],
+        'reguler' => [
+            'label' => 'Uji Reguler',
+            'ket' => 'Siswa Angkatan Terjadwal SMK',
+            'tag' => 'DIPRIORITASKAN',
+        ],
+        'remedial' => [
+            'label' => 'Remedial',
+            'ket' => 'Uji Ulang Unit Belum Kompeten',
+            'tag' => 'RE-ASESMEN',
+        ],
+        'mandiri' => [
+            'label' => 'Mandiri',
+            'ket' => 'Peserta Alumni / Profesi',
+            'tag' => 'JALUR UMUM',
+        ],
     ];
 
     public const SESI = [
-        'pagi' => ['label' => 'Sesi Pagi', 'mulai' => '08:00', 'selesai' => '12:00'],
-        'siang' => ['label' => 'Sesi Siang', 'mulai' => '13:00', 'selesai' => '17:00'],
-        'full_day' => ['label' => 'Full Day', 'mulai' => '08:00', 'selesai' => '16:00'],
+        'pagi' => [
+            'label' => 'Sesi Pagi',
+            'mulai' => '08:00',
+            'selesai' => '12:00',
+        ],
+        'siang' => [
+            'label' => 'Sesi Siang',
+            'mulai' => '13:00',
+            'selesai' => '17:00',
+        ],
+        'full_day' => [
+            'label' => 'Full Day',
+            'mulai' => '08:00',
+            'selesai' => '16:00',
+        ],
     ];
 
     public const MODA = [
@@ -87,20 +111,32 @@ class JadwalAsesmen extends Model
         return $this->belongsTo(TempatUji::class, 'tempat_uji_id');
     }
 
+    // Relasi dari branch integrasi
     public function peserta(): HasMany
+    {
+        return $this->hasMany(PesertaJadwal::class, 'jadwal_id');
+    }
+
+    // Relasi dari branch reset-awal
+    public function pesertaJadwal(): HasMany
     {
         return $this->hasMany(PesertaJadwal::class, 'jadwal_id');
     }
 
     public function waktuSelesai(): Carbon
     {
-        return Carbon::parse($this->tanggal->toDateString().' '.$this->jam_selesai);
+        return Carbon::parse(
+            $this->tanggal->toDateString() . ' ' . $this->jam_selesai
+        );
     }
 
-    /** Status untuk tampilan: sesi terbit yang waktunya sudah lewat dianggap selesai. */
+    /** Status untuk tampilan. */
     public function getStatusTampilAttribute(): string
     {
-        if ($this->status === 'terbit' && $this->waktuSelesai()->isPast()) {
+        if (
+            $this->status === 'terbit'
+            && $this->waktuSelesai()->isPast()
+        ) {
             return 'selesai';
         }
 
@@ -109,12 +145,20 @@ class JadwalAsesmen extends Model
 
     public function bisaDiubah(): bool
     {
-        return in_array($this->status_tampil, ['draft', 'terbit'], true);
+        return in_array(
+            $this->status_tampil,
+            ['draft', 'terbit'],
+            true
+        );
     }
 
-    /** Dipakai audit log. */
+    /** Label untuk audit log. */
     public function getLogLabelAttribute(): string
     {
-        return trim(($this->skema?->nama_skema ?? 'Sesi asesmen').' · '.$this->tanggal->format('d/m/Y'));
+        return trim(
+            ($this->skema?->nama_skema ?? 'Sesi asesmen')
+            . ' · '
+            . $this->tanggal->format('d/m/Y')
+        );
     }
 }

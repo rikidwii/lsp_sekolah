@@ -16,7 +16,7 @@ class SkemaSertifikasi extends Model
         'Teknik & Rekayasa',
     ];
 
-    /** Dipakai di halaman detail bila skema belum punya daftar persyaratan sendiri. */
+    /** Persyaratan default jika skema belum memiliki persyaratan sendiri. */
     public const PERSYARATAN_DEFAULT = [
         ['nama' => 'Fotokopi KTP / Kartu Pelajar', 'wajib' => true],
         ['nama' => 'Transkrip Nilai Rapor Semester Terakhir', 'wajib' => true],
@@ -102,6 +102,7 @@ class SkemaSertifikasi extends Model
         return $this->hasMany(JadwalAsesmen::class, 'skema_id');
     }
 
+    /** Unit kompetensi yang diurutkan berdasarkan urutan. */
     public function unit(): HasMany
     {
         return $this->hasMany(UnitKompetensi::class, 'skema_id')

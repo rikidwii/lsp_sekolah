@@ -14,8 +14,13 @@ class Penilaian extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'peserta_jadwal_id', 'asesor_id', 'skor_ujian_teori', 'skor_ujian_praktik',
-        'catatan_asesor', 'status_kelulusan', 'tanggal_penilaian',
+        'peserta_jadwal_id',
+        'asesor_id',
+        'skor_ujian_teori',
+        'skor_ujian_praktik',
+        'catatan_asesor',
+        'status_kelulusan',
+        'tanggal_penilaian',
     ];
 
     protected $casts = [
@@ -25,9 +30,22 @@ class Penilaian extends Model
         'created_at' => 'datetime',
     ];
 
+    // Relasi dari branch integrasi
     public function peserta(): BelongsTo
     {
-        return $this->belongsTo(PesertaJadwal::class, 'peserta_jadwal_id');
+        return $this->belongsTo(
+            PesertaJadwal::class,
+            'peserta_jadwal_id'
+        );
+    }
+
+    // Relasi dari branch reset-awal
+    public function pesertaJadwal(): BelongsTo
+    {
+        return $this->belongsTo(
+            PesertaJadwal::class,
+            'peserta_jadwal_id'
+        );
     }
 
     public function asesor(): BelongsTo
@@ -35,15 +53,18 @@ class Penilaian extends Model
         return $this->belongsTo(User::class, 'asesor_id');
     }
 
-    /** Sertifikat yang diterbitkan admin untuk penilaian ini (sertifikat.penilaian_id unik). */
+    /** Sertifikat yang diterbitkan untuk penilaian ini. */
     public function sertifikat(): HasOne
     {
         return $this->hasOne(Sertifikat::class, 'penilaian_id');
     }
 
-    /** Hasil K/BK per unit kompetensi yang diisi asesor. */
+    /** Hasil K/BK per unit kompetensi. */
     public function detailUnit(): HasMany
     {
-        return $this->hasMany(DetailPenilaianUnit::class, 'penilaian_id');
+        return $this->hasMany(
+            DetailPenilaianUnit::class,
+            'penilaian_id'
+        );
     }
 }

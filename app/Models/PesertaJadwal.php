@@ -20,16 +20,25 @@ class PesertaJadwal extends Model
 
     public function jadwal(): BelongsTo
     {
-        return $this->belongsTo(JadwalAsesmen::class, 'jadwal_id');
+        return $this->belongsTo(
+            JadwalAsesmen::class,
+            'jadwal_id'
+        );
     }
 
     public function pendaftaran(): BelongsTo
     {
-        return $this->belongsTo(Pendaftaran::class, 'pendaftaran_id');
+        return $this->belongsTo(
+            Pendaftaran::class,
+            'pendaftaran_id'
+        );
     }
 
     public function penilaian(): HasOne
     {
-        return $this->hasOne(Penilaian::class, 'peserta_jadwal_id');
+        return $this->hasOne(
+            Penilaian::class,
+            'peserta_jadwal_id'
+        );
     }
 }

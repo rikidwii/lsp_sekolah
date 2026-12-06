@@ -37,14 +37,18 @@ class Pendaftaran extends Model
         return $this->belongsTo(SkemaSertifikasi::class, 'skema_id');
     }
 
-    /** Penempatan pendaftaran ini pada satu jadwal asesmen. */
+    /** Penempatan pendaftaran pada jadwal asesmen. */
     public function pesertaJadwal(): HasOne
     {
         return $this->hasOne(PesertaJadwal::class, 'pendaftaran_id');
     }
 
+    /** Dokumen persyaratan pendaftaran. */
     public function dokumen(): HasMany
     {
-        return $this->hasMany(DokumenPersyaratan::class, 'pendaftaran_id');
+        return $this->hasMany(
+            DokumenPersyaratan::class,
+            'pendaftaran_id'
+        );
     }
 }
