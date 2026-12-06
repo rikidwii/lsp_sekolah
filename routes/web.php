@@ -31,6 +31,8 @@ use App\Http\Controllers\Asesi\SertifikatController as AsesiSertifikatController
 
 // Asesor Controllers
 use App\Http\Controllers\Asesor\AsesiController;
+use App\Http\Controllers\Asesor\AsesorDashboardController;
+use App\Http\Controllers\Asesor\JadwalAsesmenController as AsesorJadwalAsesmenController;
 
 // ========================================
 // GUEST
@@ -184,6 +186,12 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/daftar-asesi', [AsesiController::class, 'index'])
                 ->name('asesi.index');
+
+            Route::get('/jadwal', [AsesorJadwalAsesmenController::class, 'index'])
+                ->name('jadwal.index');
+
+            Route::get('/jadwal/export', [AsesorJadwalAsesmenController::class, 'export'])
+                ->name('jadwal.export');
         });
 
     // ========================================
