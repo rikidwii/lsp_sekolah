@@ -248,7 +248,9 @@ class SkemaController extends Controller
                     throw ValidationException::withMessages(['skema_kode' => 'Kamu sudah pernah mengikuti skema ini. Silakan pilih skema lain.']);
                 }
 
-                // Admin yang menetapkan jadwal: tempatkan asesi ke jadwal terdekat yang belum mulai dan masih ada kuota.
+                // Jadwal mengikuti tanggal & waktu pelaksanaan pada skema (diatur admin saat membuat skema).
+                // Baris jadwal dibuat otomatis bila belum ada, lalu asesi ditempatkan ke jadwal yang masih ada kuota.
+                $this->pastikanJadwal($skema);
                 $jadwal = $this->pilihJadwal($skema);
                 if (! $jadwal) {
                     throw ValidationException::withMessages(['skema_kode' => 'Belum ada jadwal asesmen yang tersedia untuk skema ini. Silakan coba lagi nanti.']);
@@ -324,84 +326,157 @@ class SkemaController extends Controller
             ->with('status', 'Pendaftaran berhasil! Nomor registrasimu: ' . $pendaftaran->kode_pendaftaran);
     }
 
-    /** Jadwal terdekat yang belum dimulai dan kuotanya cukup (kuota 0 = tidak dibatasi). */
-    private function pilihJadwal(SkemaSertifikasi $skema): ?JadwalAsesmen
+    /**
+     * Pastikan ada baris jadwal_asesmen untuk tanggal & waktu pelaksanaan yang diatur admin pada skema.
+     * Asesor diambil dari asesor yang ditugaskan ke skema. Tidak membuat apa pun bila tanggal sudah lewat/kosong.
+     */
+    private function pastikanJadwal(SkemaSertifikasi $skema): void
     {
-        return JadwalAsesmen::where('skema_id', $skema->id)
+        if (! $skema->tanggal_pelaksanaan || ! $skema->waktu_mulai) {
+            return;
+        }
+
+        $tanggal = \Carbon\Carbon::parse($skema->tanggal_pelaksanaan)->toDateString();
+        $mulai   = \Carbon\Carbon::parse($skema->waktu_mulai)->format('H:i:s');
+
+        $mulaiDt = \Carbon\Carbon::parse($tanggal . ' ' . $mulai);
+        if ($mulaiDt->lte(now())) {
+            return;
+        }
+
+        // Satu baris jadwal per asesor yang ditugaskan ke skema (tanpa asesor: satu baris saja).
+        $asesorIds = $skema->asesor()->pluck('users.id')->all() ?: [null];
+
+        foreach ($asesorIds as $asesorId) {
+            $sudahAda = JadwalAsesmen::where('skema_id', $skema->id)
+                ->whereDate('tanggal', $tanggal)->where('jam_mulai', $mulai)
+                ->when(Schema::hasColumn('jadwal_asesmen', 'asesor_id'), fn ($q) => $asesorId === null ? $q : $q->where('asesor_id', $asesorId))
+                ->when(Schema::hasColumn('jadwal_asesmen', 'status'), fn ($q) => $q->where('status', '!=', 'dibatalkan'))
+                ->exists();
+            if ($sudahAda) {
+                continue;
+            }
+
+            $nilai = [
+                'skema_id'    => $skema->id,
+                'tanggal'     => $tanggal,
+                'jam_mulai'   => $mulai,
+                'jam_selesai' => $mulaiDt->copy()->addHours(3)->format('H:i:s'),
+                'kuota'       => (int) $skema->kuota_gelombang,
+                'lokasi'      => config('app.name'),
+                'status'      => 'terbit',
+                'asesor_id'   => $asesorId,
+            ];
+
+            $kolom = array_filter(
+                $nilai,
+                fn ($v, $k) => Schema::hasColumn('jadwal_asesmen', $k) && ! ($k === 'asesor_id' && $v === null),
+                ARRAY_FILTER_USE_BOTH
+            );
+
+            (new JadwalAsesmen())->forceFill($kolom)->save();
+        }
+    }
+
+    /**
+     * Pilih jadwal untuk asesi baru: ambil sesi terdekat yang belum mulai dan kuota skemanya belum penuh
+     * (kuota dihitung total seluruh asesor pada sesi itu; 0 = tidak dibatasi), lalu pilih SATU asesor secara acak.
+     * Setiap asesor hanya memegang asesi yang jatuh ke jadwalnya sendiri.
+     */
+    private function pilihJadwal(SkemaSertifikasi $skema, bool $kunci = true): ?JadwalAsesmen
+    {
+        $baris = JadwalAsesmen::where('skema_id', $skema->id)
+            ->when(Schema::hasColumn('jadwal_asesmen', 'status'), fn ($q) => $q->where('status', 'terbit'))
             ->where(fn ($q) => $q->whereDate('tanggal', '>', today())
                 ->orWhere(fn ($q2) => $q2->whereDate('tanggal', today())->where('jam_mulai', '>', now()->format('H:i:s'))))
             ->withCount('peserta')
             ->orderBy('tanggal')->orderBy('jam_mulai')->orderBy('id')
-            ->lockForUpdate()
-            ->get()
-            ->first(fn ($j) => $j->kuota <= 0 || $j->peserta_count < $j->kuota);
+            ->when($kunci, fn ($q) => $q->lockForUpdate())
+            ->get();
+
+        $sesi = $baris->groupBy(fn ($j) => \Carbon\Carbon::parse($j->tanggal)->toDateString() . '|' . substr((string) $j->jam_mulai, 0, 8));
+
+        foreach ($sesi as $kelompok) {
+            $terisi = $kelompok->sum('peserta_count');
+            if ($skema->kuota_gelombang <= 0 || $terisi < $skema->kuota_gelombang) {
+                return $kelompok->random();
+            }
+        }
+
+        return null;
     }
 
     /** id skema yang tidak boleh didaftar lagi: semua skema yang pernah diikuti (kecuali pendaftaran yang dibatalkan). */
     private function skemaTerblokir(int $userId): array
     {
-        return Pendaftaran::where('asesi_id', $userId)->where('status', '!=', 'dibatalkan')
+        return Pendaftaran::where('asesi_id', $userId)
+            ->where('status', '!=', 'dibatalkan')
             ->pluck('skema_id')->unique()->values()->all();
     }
 
     /* ===================================================================== */
-    /*  DETAIL skema                                                          */
+    /*  DETAIL SKEMA                                                          */
     /* ===================================================================== */
-
     public function detail(Request $request, string $skema): View
     {
-        $s = SkemaSertifikasi::with('unit')
-            ->where('kode_skema', $skema)->where('status', 'aktif')
-            ->firstOrFail();
+        $s = SkemaSertifikasi::with('unit')->where('kode_skema', $skema)->firstOrFail();
 
         $jadwal = $this->pilihJadwalBaca($s);
+        $sudah  = in_array($s->id, $this->skemaTerblokir($request->user()->id), true);
 
         $alasan = null;
-        if ($s->batas_daftar && $s->batas_daftar->lt(today())) {
+        if ($sudah) {
+            $alasan = 'Kamu sudah pernah mengikuti skema ini.';
+        } elseif ($s->status !== 'aktif') {
+            $alasan = 'Skema ini sedang tidak dibuka.';
+        } elseif ($s->batas_daftar && $s->batas_daftar->lt(today())) {
             $alasan = 'Batas pendaftaran sudah lewat.';
-        } elseif (! $jadwal) {
+        } elseif (! $jadwal && ! $this->adaJadwalDariSkema($s)) {
             $alasan = 'Belum ada jadwal asesmen yang tersedia.';
-        } elseif (in_array($s->id, $this->skemaTerblokir($request->user()->id), true)) {
-            $alasan = 'Kamu sudah mengikuti skema ini.';
         }
 
-        $obj = (object) [
+        $tanggal = $jadwal?->tanggal ?? $s->tanggal_pelaksanaan;
+        $mulai   = $jadwal?->jam_mulai ?? $s->waktu_mulai;
+
+        $data = (object) [
             'kode'              => $s->kode_skema,
             'nama'              => $s->nama_skema,
             'tipe'              => $s->tipe ?? 'Klaster',
-            'status'            => 'tersedia',
-            'deskripsi'         => array_values(array_filter(preg_split('/\R+/', trim((string) $s->deskripsi)))),
+            'status'            => ucfirst((string) $s->status),
+            'deskripsi'         => preg_split('/\R+/', trim((string) $s->deskripsi), -1, PREG_SPLIT_NO_EMPTY) ?: [],
             'peluang_karir'     => (array) ($s->peluang_karir ?? []),
-            'waktu_pelaksanaan' => $jadwal?->tanggal,
-            'waktu_mulai'       => $jadwal ? substr((string) $jadwal->jam_mulai, 0, 5) . ' WIB' : null,
-            'kuota'             => $jadwal && $jadwal->kuota > 0 ? $jadwal->kuota : $s->kuota_gelombang,
+            'waktu_pelaksanaan' => $tanggal ? \Carbon\Carbon::parse($tanggal) : null,
+            'waktu_mulai'       => $mulai ? substr((string) $mulai, 0, 5) . ' WIB' : null,
+            'kuota'             => $s->kuota_gelombang > 0 ? (int) $s->kuota_gelombang : null,
             'batas_daftar'      => $s->batas_daftar,
             'bisa_daftar'       => $alasan === null,
             'alasan_tutup'      => $alasan,
-            'url_daftar'        => route('asesi.skema.daftar', ['skema' => $s->kode_skema]),
+            'url_daftar'        => $alasan ? null : route('asesi.skema.daftar', ['skema' => $s->kode_skema]),
             'url_silabus'       => $this->urlSilabus($s),
-            'url_kembali'       => route('asesi.skema.daftar'),
+            'url_kembali'       => route('asesi.skema.index'),
         ];
 
-        $unit = $s->unit->map(fn ($u) => (object) ['kode' => $u->kode_unit, 'judul' => $u->judul_unit]);
+        $unit = $s->unit->map(fn ($u) => (object) ['kode' => $u->kode_unit, 'judul' => $u->judul_unit])->values();
 
-        return view('asesi.skema.detail', [
-            'title' => $s->nama_skema,
-            'skema' => $obj,
-            'unit'  => $unit,
-        ]);
+        return view('asesi.skema.detail', ['title' => $s->nama_skema, 'skema' => $data, 'unit' => $unit]);
     }
 
-    /** Jadwal terdekat yang akan menampung pendaftar baru (tanpa lock, hanya untuk ditampilkan). */
+    /** Skema punya tanggal & waktu pelaksanaan di masa depan (jadwal akan dibuat otomatis saat pendaftaran). */
+    private function adaJadwalDariSkema(SkemaSertifikasi $skema): bool
+    {
+        if (! $skema->tanggal_pelaksanaan || ! $skema->waktu_mulai) {
+            return false;
+        }
+
+        return \Carbon\Carbon::parse(
+            \Carbon\Carbon::parse($skema->tanggal_pelaksanaan)->toDateString() . ' ' . \Carbon\Carbon::parse($skema->waktu_mulai)->format('H:i:s')
+        )->gt(now());
+    }
+
+    /** Jadwal yang akan menampung pendaftar baru (tanpa lock, hanya untuk ditampilkan). */
     private function pilihJadwalBaca(SkemaSertifikasi $skema): ?JadwalAsesmen
     {
-        return JadwalAsesmen::where('skema_id', $skema->id)
-            ->where(fn ($q) => $q->whereDate('tanggal', '>', today())
-                ->orWhere(fn ($q2) => $q2->whereDate('tanggal', today())->where('jam_mulai', '>', now()->format('H:i:s'))))
-            ->withCount('peserta')
-            ->orderBy('tanggal')->orderBy('jam_mulai')->orderBy('id')
-            ->get()
-            ->first(fn ($j) => $j->kuota <= 0 || $j->peserta_count < $j->kuota);
+        return $this->pilihJadwal($skema, false);
     }
 
     /* ===================================================================== */

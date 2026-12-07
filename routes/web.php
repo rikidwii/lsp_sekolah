@@ -208,7 +208,7 @@ Route::middleware('auth')->group(function () {
 
             // Dashboard Asesor
             Route::get('/dashboard', [AsesorDashboardController::class, 'index'])
-                ->name('dashboard');
+                ->name('dashboard.index');
 
             // Dashboard alternatif dari integrasi
             Route::get('/dashboard/integrasi', [DashboardController::class, 'asesor'])
