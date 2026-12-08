@@ -7,6 +7,8 @@ use App\Models\Pendaftaran;
 use App\Models\PesertaJadwal;
 use App\Models\TempatUji;
 use Illuminate\Support\Facades\DB;
+use App\Models\SkemaSertifikasi;
+use Illuminate\Support\Carbon;
 
 class JadwalAsesmenService
 {
@@ -59,6 +61,80 @@ class JadwalAsesmenService
 
             return $jadwal;
         });
+    }
+
+   
+    public function sinkronDariSkema(SkemaSertifikasi $skema, ?string $tanggalLama, int $adminId): ?JadwalAsesmen
+    {
+        if (! $skema->tanggal_pelaksanaan || ! $skema->waktu_mulai) {
+            return null;
+        }
+
+        $tanggal = $skema->tanggal_pelaksanaan->toDateString();
+        $mulai = Carbon::parse($skema->waktu_mulai);
+        $selesai = $mulai->copy()->addMinutes((int) ($skema->durasi_ujian ?: 240));
+
+        if (! $selesai->isSameDay($mulai)) {
+            $selesai = $mulai->copy()->setTime(23, 59);
+        }
+
+        $jamMulai = $mulai->format('H:i:s');
+        $jamSelesai = $selesai->format('H:i:s');
+
+        // Cocokkan dengan sesi baku (pagi/siang/full day), selain itu "kustom"
+        $sesi = 'kustom';
+        foreach (JadwalAsesmen::SESI as $kunci => $s) {
+            if ($s['mulai'] === $mulai->format('H:i') && $s['selesai'] === $selesai->format('H:i')) {
+                $sesi = $kunci;
+                break;
+            }
+        }
+
+        // Draf lama dari tanggal sebelumnya ikut digeser. Sesi yang sudah terbit tidak disentuh.
+        $draf = $tanggalLama
+            ? JadwalAsesmen::where('skema_id', $skema->id)->where('status', 'draft')->whereDate('tanggal', $tanggalLama)->first()
+            : null;
+
+        if ($draf) {
+            $draf->update([
+                'tanggal' => $tanggal,
+                'jam_mulai' => $jamMulai,
+                'jam_selesai' => $jamSelesai,
+                'sesi' => $sesi,
+                'kuota' => (int) $skema->kuota_gelombang,
+            ]);
+
+            return $draf;
+        }
+
+        // Jangan membuat duplikat kalau sudah ada sesi skema ini di tanggal tersebut
+        $sudahAda = JadwalAsesmen::where('skema_id', $skema->id)
+            ->whereDate('tanggal', $tanggal)
+            ->where('status', '!=', 'dibatalkan')
+            ->exists();
+
+        if ($sudahAda) {
+            return null;
+        }
+
+        return JadwalAsesmen::create([
+            'skema_id' => $skema->id,
+            'asesor_id' => null,
+            'tempat_uji_id' => null,
+            'kategori' => 'reguler',
+            'sesi' => $sesi,
+            'tanggal' => $tanggal,
+            'jam_mulai' => $jamMulai,
+            'jam_selesai' => $jamSelesai,
+            'lokasi' => '-',
+            'moda' => 'offline',
+            'kuota' => (int) $skema->kuota_gelombang,
+            'status' => 'draft',
+            'kirim_undangan' => true,
+            'terbitkan_surat_tugas' => true,
+            'tampilkan_banner' => true,
+            'dibuat_oleh' => $adminId,
+        ]);
     }
 
     public function batalkan(JadwalAsesmen $jadwal): void

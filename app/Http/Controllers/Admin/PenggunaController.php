@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PenggunaController extends Controller
 {
@@ -122,5 +123,47 @@ class PenggunaController extends Controller
         }
 
         return back()->with('success', "Akun {$user->name} berhasil dihapus.");
+    }
+    public function export(Request $request): StreamedResponse
+{
+    $role = in_array($request->query('role'), ['admin', 'asesor', 'asesi'], true) ? $request->query('role') : '';
+    $status = in_array($request->query('status'), ['aktif', 'nonaktif'], true) ? $request->query('status') : '';
+    $search = trim((string) $request->query('q', ''));
+
+    $users = User::query()
+        ->with(['asesiProfile', 'asesorProfile.kompetensi'])
+        ->when($role !== '', fn ($q) => $q->where('role', $role))
+        ->when($status !== '', fn ($q) => $q->where('status', $status))
+        ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+            ->where('name', 'like', "%{$search}%")
+            ->orWhere('email', 'like', "%{$search}%")))
+        ->orderBy('role')->orderBy('name')
+        ->get();
+
+    return response()->streamDownload(function () use ($users) {
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['Nama', 'Email', 'Role', 'Tingkat Admin', 'NIP / No. Registrasi / NISN', 'Bidang / Asal Sekolah', 'Status', 'Terakhir Aktif']);
+
+        foreach ($users as $u) {
+            $id = match ($u->role) {
+                'admin' => $u->nip,
+                'asesor' => $u->asesorProfile?->no_registrasi_bnsp,
+                default => $u->asesiProfile?->nis_nisn,
+            };
+            $bidang = match ($u->role) {
+                'asesor' => $u->asesorProfile?->kompetensi->first()?->nama_kompetensi,
+                'asesi' => $u->asesiProfile?->asal_sekolah,
+                default => null,
+            };
+            
+            fputcsv($out, [
+                $u->name, $u->email, $u->role, $u->tingkat_admin ?? '-',
+                $id ? "\t".$id : '-', $bidang ?: '-', $u->status,
+                $u->terakhir_aktif?->format('d/m/Y H:i') ?? '-',
+                ]);
+            }
+            fclose($out);
+        }, 'pengguna-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

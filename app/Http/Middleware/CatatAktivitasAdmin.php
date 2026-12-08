@@ -27,7 +27,6 @@ class CatatAktivitasAdmin
         'admin.profil.foto' => 'Mengganti foto profil',
         'admin.profil.foto.hapus' => 'Menghapus foto profil',
         'admin.pengaturan.update' => 'Memperbarui pengaturan sistem',
-        'admin.jadwal.store' => 'Membuat jadwal asesmen',
         'admin.jadwal.update' => 'Memperbarui jadwal asesmen',
         'admin.jadwal.batal' => 'Membatalkan jadwal asesmen',
         'admin.sertifikat.store' => 'Menambahkan sertifikat asesi',

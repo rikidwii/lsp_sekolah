@@ -136,7 +136,7 @@
                 </div>
 
                 <div>
-                    <label class="{{ $lbl }}">Peluang Karir / Okupasi Lulusan</label>
+                    <label class="{{ $lbl }}">Peluang Karir</label>
                     <div class="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50">
                         <div id="tags-box" class="contents"></div>
                         <input type="text" id="tag-input" maxlength="50" placeholder="+ Tambah Profesi" class="flex-1 min-w-[140px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -157,7 +157,7 @@
                         <p class="text-xs text-slate-400">Jadwal pelaksanaan asesmen, kapasitas kuota, dan deadline berkas.</p>
                     </div>
                 </div>
-                <span class="hidden sm:inline text-xs px-3 py-1 rounded-lg border border-sky-100 text-sky-700">Kebutuhan Landing Page & Jadwal</span>
+                <<span class="hidden sm:inline text-xs px-3 py-1 rounded-lg border border-sky-100 text-sky-700">Jadwal & Kuota Pelaksanaan</span>
             </div>
 
             <div class="p-6 space-y-6">

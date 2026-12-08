@@ -88,43 +88,58 @@ class DashboardAdminController extends Controller
     private function grafik(Request $request): array
     {
         $tahunList = $this->daftarTahun();
-        $tahun = (int) $request->query('tahun');
-        $tahun = in_array($tahun, $tahunList, true) ? $tahun : today()->year;
+        $valid = fn ($v) => in_array((int) $v, $tahunList, true) ? (int) $v : today()->year;
+
+        $dari = $valid($request->query('dari', $request->query('tahun')));
+        $sampai = $valid($request->query('sampai', $request->query('tahun')));
+        if ($dari > $sampai) {
+            [$dari, $sampai] = [$sampai, $dari];
+        }
+
+        $perBulan = $dari === $sampai;
         $mode = $request->query('grafik') === 'kelulusan' ? 'kelulusan' : 'pendaftaran';
 
         $tgl = LaporanService::TGL;
         $dinilai = fn () => DB::table('penilaian as p')->whereIn('p.status_kelulusan', ['kompeten', 'belum_kompeten']);
 
-        $daftar = $this->bulanan(DB::table('pendaftaran'), 'tanggal_daftar', $tahun);
-        $terjadwal = $this->bulanan(
+        $daftar = $this->deret(DB::table('pendaftaran'), 'tanggal_daftar', $dari, $sampai, $perBulan);
+        $terjadwal = $this->deret(
             DB::table('peserta_jadwal as pj')->join('jadwal_asesmen as j', 'j.id', '=', 'pj.jadwal_id')->where('j.status', '!=', 'dibatalkan'),
-            'j.tanggal',
-            $tahun
+            'j.tanggal', $dari, $sampai, $perBulan
         );
-        $nilai = $this->bulanan($dinilai(), $tgl, $tahun);
-        $kompeten = $this->bulanan($dinilai()->where('p.status_kelulusan', 'kompeten'), $tgl, $tahun);
+        $nilai = $this->deret($dinilai(), $tgl, $dari, $sampai, $perBulan);
+        $kompeten = $this->deret($dinilai()->where('p.status_kelulusan', 'kompeten'), $tgl, $dari, $sampai, $perBulan);
 
         [$namaA, $a, $namaB, $b] = $mode === 'pendaftaran'
             ? ['Pendaftaran Masuk', $daftar, 'Peserta Terjadwal Uji', $terjadwal]
             : ['Peserta Dinilai', $nilai, 'Dinyatakan Kompeten', $kompeten];
 
+        // Label sumbu X dan label tooltip
+        $tahunRange = range($dari, $sampai);
+        $labelPendek = $perBulan ? LaporanService::BULAN : array_map('strval', $tahunRange);
+        $labelPanjang = $perBulan
+            ? array_map(fn ($i) => LaporanService::BULAN_PANJANG[$i].' '.$dari, range(0, 11))
+            : array_map('strval', $tahunRange);
+
         $bulan = [];
-        foreach (range(0, 11) as $i) {
+        foreach (array_keys($a) as $i) {
             $bulan[] = [
-                'label' => LaporanService::BULAN_PANJANG[$i].' '.$tahun,
+                'label' => $labelPanjang[$i],
                 'a' => $a[$i],
                 'b' => $b[$i],
                 'rate' => $nilai[$i] > 0 ? round($kompeten[$i] / $nilai[$i] * 100, 1) : null,
             ];
         }
 
-        $geometri = GrafikGaris::bangun(LaporanService::BULAN, [
+        $geometri = GrafikGaris::bangun($labelPendek, [
             ['nama' => $namaA, 'nilai' => $a],
             ['nama' => $namaB, 'nilai' => $b],
         ]);
 
         return [
-            'tahun' => $tahun,
+            'dari' => $dari,
+            'sampai' => $sampai,
+            'perBulan' => $perBulan,
             'tahunList' => $tahunList,
             'mode' => $mode,
             'namaA' => $namaA,
@@ -133,20 +148,34 @@ class DashboardAdminController extends Controller
             'bulan' => $bulan,
             'puncak' => max($a) > 0 ? array_search(max($a), $a, true) : null,
             'kosong' => max($a) === 0 && max($b) === 0,
-            'yoy' => $this->pertumbuhanTahunan($tahun),
+            'yoy' => $this->pertumbuhanTahunan($sampai),
         ];
     }
 
-    /** @return int[] jumlah per bulan (Januari..Desember) untuk tahun tertentu */
-    private function bulanan(Builder $query, string $kolomTanggal, int $tahun): array
+    /**
+     * Jumlah per bulan (12 nilai, untuk satu tahun) atau per tahun (satu nilai per tahun dalam rentang).
+     *
+     * @return int[]
+     */
+    private function deret(Builder $query, string $kolom, int $dari, int $sampai, bool $perBulan): array
     {
-        $baris = $query
-            ->whereRaw("YEAR($kolomTanggal) = ?", [$tahun])
-            ->selectRaw("MONTH($kolomTanggal) as bln, COUNT(*) as total")
-            ->groupBy('bln')
-            ->pluck('total', 'bln');
+        if ($perBulan) {
+            $baris = $query
+                ->whereRaw("YEAR($kolom) = ?", [$dari])
+                ->selectRaw("MONTH($kolom) as bln, COUNT(*) as total")
+                ->groupBy('bln')
+                ->pluck('total', 'bln');
 
-        return array_map(fn ($m) => (int) ($baris[$m] ?? 0), range(1, 12));
+            return array_map(fn ($m) => (int) ($baris[$m] ?? 0), range(1, 12));
+        }
+
+        $baris = $query
+            ->whereRaw("YEAR($kolom) BETWEEN ? AND ?", [$dari, $sampai])
+            ->selectRaw("YEAR($kolom) as thn, COUNT(*) as total")
+            ->groupBy('thn')
+            ->pluck('total', 'thn');
+
+        return array_map(fn ($y) => (int) ($baris[$y] ?? 0), range($dari, $sampai));
     }
 
     private function daftarTahun(): array

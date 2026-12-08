@@ -112,6 +112,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/laporan/ekspor', [LaporanController::class, 'ekspor'])
                 ->name('laporan.ekspor');
 
+            Route::get('/laporan/pdf', [LaporanController::class, 'pdf'])
+                ->name('laporan.pdf');
 
             // Verifikasi pendaftaran
             Route::get('/verifikasi-pendaftaran', [VerifikasiPendaftaranController::class, 'index'])
@@ -136,6 +138,7 @@ Route::middleware('auth')->group(function () {
             // Pengguna
             Route::get('/pengguna', [PenggunaController::class, 'index'])
                 ->name('pengguna.index');
+            Route::get('pengguna/export', [PenggunaController::class, 'export'])->name('pengguna.export');
 
             Route::patch('/pengguna/{user}/status', [PenggunaController::class, 'toggleStatus'])
                 ->name('pengguna.status');
@@ -172,12 +175,15 @@ Route::middleware('auth')->group(function () {
                 ->name('pengaturan.update');
 
 
-            // Jadwal Asesmen Admin
+            /// Jadwal Asesmen Admin
             Route::patch('/jadwal/{jadwal}/batal', [JadwalAsesmenController::class, 'batal'])
                 ->name('jadwal.batal');
 
+            Route::get('/jadwal/ekspor', [JadwalAsesmenController::class, 'ekspor'])
+                ->name('jadwal.ekspor');
+
             Route::resource('jadwal', JadwalAsesmenController::class)
-                ->only(['index', 'create', 'store', 'edit', 'update'])
+                ->only(['index', 'edit', 'update'])
                 ->parameters(['jadwal' => 'jadwal']);
 
 

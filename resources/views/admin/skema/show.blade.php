@@ -103,7 +103,7 @@
 
                 @if (! empty($skema->peluang_karir))
                     <div class="mt-6 pt-5 border-t border-slate-100">
-                        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Peluang Karir & Okupasi Lulusan</p>
+                        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-3">Peluang Karir</p>
                         <div class="flex flex-wrap gap-2">
                             @foreach ($skema->peluang_karir as $tag)
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium {{ $tagStyles[$loop->index % count($tagStyles)] }}">

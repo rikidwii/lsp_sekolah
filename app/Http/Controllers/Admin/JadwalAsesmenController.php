@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class JadwalAsesmenController extends Controller
 {
@@ -183,6 +184,52 @@ class JadwalAsesmenController extends Controller
         ];
     }
 
+    public function ekspor(Request $request): StreamedResponse
+{
+    $ref = $this->tanggalRef($request->query('tanggal'));
+    $fSkema = $request->integer('skema') ?: null;
+    $fTuk = $request->integer('tuk') ?: null;
+
+    $items = JadwalAsesmen::with(['skema:id,kode_skema,nama_skema', 'asesor:id,name', 'pendamping:id,name', 'tempatUji:id,nama'])
+        ->withCount('peserta')
+        ->whereBetween('tanggal', [$ref->copy()->startOfMonth()->toDateString(), $ref->copy()->endOfMonth()->toDateString()])
+        ->when($fSkema, fn ($q) => $q->where('skema_id', $fSkema))
+        ->when($fTuk, fn ($q) => $q->where('tempat_uji_id', $fTuk))
+        ->orderBy('tanggal')
+        ->orderBy('jam_mulai')
+        ->get();
+
+    $status = ['draft' => 'Draf', 'terbit' => 'Terbit', 'selesai' => 'Selesai', 'dibatalkan' => 'Dibatalkan'];
+
+    return response()->streamDownload(function () use ($items, $status) {
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF"); // BOM supaya Excel membaca UTF-8
+        $baris = fn (array $r) => fputcsv($out, $r, ';', '"', '');
+
+        $baris(['Tanggal', 'Jam Mulai', 'Jam Selesai', 'Kode Skema', 'Skema', 'Kategori', 'Tempat Uji (TUK)',
+                'Moda', 'Asesor Utama', 'Asesor Pendamping', 'Jumlah Asesi', 'Kuota', 'Status']);
+
+        foreach ($items as $j) {
+            $baris([
+                $j->tanggal->format('d/m/Y'),
+                substr($j->jam_mulai, 0, 5),
+                substr($j->jam_selesai, 0, 5),
+                $j->skema?->kode_skema,
+                $j->skema?->nama_skema,
+                JadwalAsesmen::KATEGORI[$j->kategori]['label'] ?? $j->kategori,
+                $j->tempatUji?->nama ?? $j->lokasi,
+                JadwalAsesmen::MODA[$j->moda] ?? $j->moda,
+                $j->asesor?->name ?? '-',
+                $j->pendamping?->name ?? '-',
+                $j->peserta_count,
+                $j->kuota,
+                $status[$j->status_tampil] ?? $j->status_tampil,
+            ]);
+        }
+
+        fclose($out);
+    }, 'jadwal-asesmen-'.$ref->format('Y-m').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+}
     private function dataForm(JadwalAsesmen $jadwal, string $mode): array
     {
         $skema = SkemaSertifikasi::query()

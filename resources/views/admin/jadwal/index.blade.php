@@ -50,9 +50,9 @@
             <p class="text-sm text-slate-500 mt-1 max-w-2xl">Manajemen jadwal uji kompetensi, plotting penugasan asesor, dan alokasi asesi ke jadwal aktif.</p>
         </div>
         <div class="flex items-center gap-3">
-            <button type="button" disabled title="Fitur belum tersedia" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-300 cursor-not-allowed">Ekspor Jadwal</button>
-            <a href="{{ route('admin.jadwal.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-medium">
-                <x-icon name="plus" /> Buat Jadwal Baru
+            <a href="{{ route('admin.jadwal.ekspor', array_filter(['tanggal' => $ref->toDateString(), 'skema' => $fSkema, 'tuk' => $fTuk], fn ($v) => filled($v))) }}"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:bg-slate-50">
+                <x-icon name="download" /> Ekspor Jadwal
             </a>
         </div>
     </div>
@@ -115,7 +115,6 @@
                     <a href="{{ $url(['tanggal' => $prev]) }}" class="px-3 py-2 text-slate-500 hover:bg-slate-50" aria-label="Sebelumnya"><x-icon name="chevron-left" class="w-4 h-4" /></a>
                     <a href="{{ $url(['tanggal' => $next]) }}" class="px-3 py-2 text-slate-500 hover:bg-slate-50 border-l border-slate-200" aria-label="Berikutnya"><x-icon name="chevron-right" class="w-4 h-4" /></a>
                 </div>
-                <a href="{{ $url(['tanggal' => today()->toDateString()]) }}" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Hari Ini</a>
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
@@ -152,7 +151,6 @@
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 text-slate-600"><span class="w-1.5 h-1.5 rounded-full {{ $c['dot'] }}"></span> {{ $k }}</span>
             @endforeach
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-dashed border-slate-300 text-slate-500">Garis putus = draf</span>
-            <span class="ml-auto text-slate-400">Klik tanda + pada tanggal untuk membuat jadwal baru</span>
         </div>
 
         {{-- ========== BULAN ========== --}}
@@ -179,12 +177,6 @@
                                         <div class="flex items-center gap-1">
                                             @if ($sesiHari->isNotEmpty())
                                                 <span class="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">{{ $sesiHari->count() }} Sesi</span>
-                                            @endif
-                                            @if ($d->gte(today()))
-                                                <a href="{{ route('admin.jadwal.create', ['tanggal' => $tgl]) }}" title="Buat jadwal pada tanggal ini"
-                                                   class="w-5 h-5 rounded-md text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100">
-                                                    <x-icon name="plus" class="w-3.5 h-3.5" />
-                                                </a>
                                             @endif
                                         </div>
                                     </div>
@@ -237,12 +229,6 @@
                                     </a>
                                 @endforeach
                             </div>
-
-                            @if ($d->gte(today()))
-                                <a href="{{ route('admin.jadwal.create', ['tanggal' => $tgl]) }}" class="mt-3 flex items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-[11px] text-slate-400 hover:border-emerald-300 hover:text-emerald-700">
-                                    <x-icon name="plus" class="w-3 h-3" /> Jadwal
-                                </a>
-                            @endif
                         </div>
                     @endforeach
                 </div>

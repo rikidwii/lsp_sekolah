@@ -119,7 +119,11 @@
                 <div class="flex flex-col sm:flex-row gap-3 xl:w-[36rem]">
                     <div class="relative flex-1">
                         <x-icon name="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input type="text" name="q" value="{{ $f['q'] }}" placeholder="Cari nama atau nomor sertifikat..." class="w-full {{ $sel }} pl-11">
+                        <input type="text" name="q" value="{{ $f['q'] }}" placeholder="Cari nama atau nomor sertifikat..." class="w-full {{ $sel }} pl-11 pr-10">
+                        <button type="button" id="q-clear" aria-label="Hapus pencarian"
+                                class="{{ filled($f['q']) ? '' : 'hidden' }} absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-600">
+                            <x-icon name="close" class="w-4 h-4" />
+                        </button>
                     </div>
                     <select name="skema" onchange="this.form.submit()" class="{{ $sel }} sm:w-56">
                         <option value="">Semua Skema Sertifikasi</option>
@@ -130,37 +134,44 @@
                 </div>
             </div>
 
-            {{-- Filter tanggal --}}
-            <div class="mt-5 pt-5 border-t border-slate-100 flex flex-wrap items-end gap-x-6 gap-y-4">
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Tanggal Terbit</label>
-                    <div class="flex items-center gap-2">
-                        <input type="date" name="dari" value="{{ $f['dari'] }}" aria-label="Dari tanggal" class="{{ $sel }}">
-                        <span class="text-sm text-slate-400">s.d.</span>
-                        <input type="date" name="sampai" value="{{ $f['sampai'] }}" aria-label="Sampai tanggal" class="{{ $sel }}">
-                    </div>
-                </div>
+{{-- Filter tanggal --}}
+<div class="mt-5 pt-5 border-t border-slate-100 flex flex-wrap items-center gap-3">
+    <input type="hidden" name="dari" value="{{ $f['dari'] }}">
+    <input type="hidden" name="sampai" value="{{ $f['sampai'] }}">
 
-                <div>
-                    <p class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-1.5">Rentang Cepat</p>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach (['7' => '7 Hari', '30' => '30 Hari', 'bulan' => 'Bulan Ini', 'tahun' => 'Tahun Ini'] as $kode => $label)
-                            <button type="button" data-preset="{{ $kode }}" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700">{{ $label }}</button>
-                        @endforeach
-                    </div>
-                </div>
+    <div class="relative" id="rentang">
+        <button type="button" id="rentang-btn" aria-haspopup="dialog" aria-expanded="false" title="Filter tanggal terbit"
+                class="inline-flex items-center gap-2 h-10 px-3 rounded-xl border bg-white text-sm transition-colors
+                       {{ ($f['dari'] || $f['sampai']) ? 'border-emerald-700 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-emerald-700' }}">
+            <x-icon name="calendar" class="w-4 h-4" />
+            <span id="rentang-teks" class="font-medium">Tanggal Terbit</span>
+        </button>
 
-                <div class="flex items-center gap-2 sm:ml-auto">
-                    @if ($adaFilter)
-                        <a href="{{ route('admin.sertifikat.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium">Reset</a>
-                    @endif
-                    <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">
-                        <x-icon name="filter" class="w-4 h-4" /> Terapkan
-                    </button>
-                </div>
-
-                <p class="w-full text-[11px] text-slate-400">Menyaring berdasarkan tanggal terbit sertifikat. Untuk asesi yang masih menunggu cetak, dipakai tanggal kelulusan.</p>
+        <div id="rentang-pop" role="dialog" aria-label="Pilih rentang tanggal terbit"
+             class="hidden absolute left-0 top-full mt-2 z-30 w-[288px] rounded-xl border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,.16)]">
+            <div class="flex items-center justify-between">
+                <button type="button" id="rp-prev" aria-label="Bulan sebelumnya" class="w-7 h-7 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100"><x-icon name="chevron-left" class="w-4 h-4" /></button>
+                <p id="rp-title" class="text-sm font-bold text-slate-900"></p>
+                <button type="button" id="rp-next" aria-label="Bulan berikutnya" class="w-7 h-7 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-100"><x-icon name="chevron-right" class="w-4 h-4" /></button>
             </div>
+            <div class="mt-3 grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400">
+                @foreach (['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'] as $hh)<span>{{ $hh }}</span>@endforeach
+            </div>
+            <div id="rp-grid" class="mt-1.5 grid grid-cols-7 gap-y-1"></div>
+            <p id="rp-label" class="mt-3 pt-3 border-t border-slate-100 text-[11px] font-semibold text-slate-600 text-center">Pilih tanggal mulai</p>
+            <div class="mt-3 flex gap-2">
+                <button type="button" id="rp-reset" class="flex-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">Reset</button>
+                <button type="button" id="rp-apply" class="flex-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 px-3 py-2 text-xs font-semibold text-white">Terapkan</button>
+            </div>
+        </div>
+    </div>
+
+    @if ($adaFilter)
+        <a href="{{ route('admin.sertifikat.index') }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium">Reset Semua</a>
+    @endif
+
+    <p class="w-full text-[11px] text-slate-400">Menyaring berdasarkan tanggal terbit sertifikat. Untuk asesi yang masih menunggu cetak, dipakai tanggal kelulusan.</p>
+</div>
         </form>
 
         {{-- Tab --}}
@@ -289,23 +300,104 @@
     </div>
 
     <script>
-        (() => {
-            const form = document.getElementById('form-filter');
-            const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    (() => {
+        const form = document.getElementById('form-filter');
+        const q = form.elements['q'];
+        const x = document.getElementById('q-clear');
+        const dari = form.elements['dari'], sampai = form.elements['sampai'];
 
-            document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-                const now = new Date();
-                let dari = new Date(now);
+        // ---- Searchbar ----
+        q.addEventListener('input', () => x.classList.toggle('hidden', !q.value));
+        q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); form.submit(); } });
+        x.addEventListener('click', () => { q.value = ''; form.submit(); });
 
-                if (b.dataset.preset === '7') dari.setDate(now.getDate() - 6);
-                else if (b.dataset.preset === '30') dari.setDate(now.getDate() - 29);
-                else if (b.dataset.preset === 'bulan') dari = new Date(now.getFullYear(), now.getMonth(), 1);
-                else if (b.dataset.preset === 'tahun') dari = new Date(now.getFullYear(), 0, 1);
+        // ---- Kalender rentang tanggal ----
+        const wrap = document.getElementById('rentang');
+        const btn = document.getElementById('rentang-btn');
+        const pop = document.getElementById('rentang-pop');
+        const teks = document.getElementById('rentang-teks');
+        const title = document.getElementById('rp-title');
+        const grid = document.getElementById('rp-grid');
+        const lbl = document.getElementById('rp-label');
 
-                form.elements['dari'].value = fmt(dari);
-                form.elements['sampai'].value = fmt(now);
-                form.submit();
-            }));
-        })();
-    </script>
+        const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const pad = (n) => String(n).padStart(2, '0');
+        const kunci = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const fmt = (k) => { const [y, m, d] = k.split('-'); return `${+d} ${BLN[m - 1].slice(0, 3)} ${y}`; };
+
+        let st = dari.value, en = sampai.value;
+        let view = new Date(); view = new Date(view.getFullYear(), view.getMonth(), 1);
+
+        const ringkas = () => {
+            const a = dari.value, b = sampai.value;
+            teks.textContent = !a && !b ? 'Tanggal Terbit'
+                : (a && b && a !== b ? `${fmt(a)} – ${fmt(b)}` : fmt(a || b));
+        };
+        const label = () => {
+            lbl.textContent = !st ? 'Pilih tanggal mulai'
+                : !en ? `${fmt(st)} – pilih tanggal akhir`
+                : (st === en ? fmt(st) : `${fmt(st)} – ${fmt(en)}`);
+        };
+
+        const gambar = () => {
+            title.textContent = `${BLN[view.getMonth()]} ${view.getFullYear()}`;
+            grid.innerHTML = '';
+            const start = new Date(view); start.setDate(1 - view.getDay());
+            for (let i = 0; i < 42; i++) {
+                const d = new Date(start); d.setDate(start.getDate() + i);
+                if (i === 35 && d.getMonth() !== view.getMonth()) break;
+                const k = kunci(d), luar = d.getMonth() !== view.getMonth();
+                const ujung = k === st || k === en;
+                const tengah = st && en && k > st && k < en;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = d.getDate();
+                b.className = 'h-8 text-xs transition-colors ' + (ujung
+                    ? 'bg-emerald-800 text-white font-bold rounded-lg'
+                    : tengah ? 'bg-emerald-100 text-emerald-900 font-semibold'
+                    : (luar ? 'text-slate-300 hover:bg-slate-100 rounded-lg' : 'text-slate-700 hover:bg-slate-100 rounded-lg'));
+                if (k === st && en && st !== en) b.classList.add('rounded-r-none');
+                if (k === en && st !== en) b.classList.add('rounded-l-none');
+                b.addEventListener('click', () => {
+                    if (!st || (st && en)) { st = k; en = ''; }
+                    else if (k < st) { st = k; }
+                    else { en = k; }
+                    label(); gambar();
+                });
+                grid.appendChild(b);
+            }
+        };
+
+        const tutup = () => { pop.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+
+        btn.addEventListener('click', () => {
+            const buka = pop.classList.contains('hidden');
+            pop.classList.toggle('hidden', !buka);
+            btn.setAttribute('aria-expanded', String(buka));
+            if (buka) {
+                st = dari.value; en = sampai.value;
+                if (st) { const [y, m] = st.split('-'); view = new Date(+y, m - 1, 1); }
+                label(); gambar();
+            }
+        });
+        document.getElementById('rp-prev').addEventListener('click', () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); gambar(); });
+        document.getElementById('rp-next').addEventListener('click', () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); gambar(); });
+
+        document.getElementById('rp-apply').addEventListener('click', () => {
+            if (!st) { tutup(); return; }
+            dari.value = st; sampai.value = en || st;
+            form.submit();
+        });
+        document.getElementById('rp-reset').addEventListener('click', () => {
+            dari.value = ''; sampai.value = '';
+            form.submit();
+        });
+
+        pop.addEventListener('click', (e) => e.stopPropagation());   // grid digambar ulang, jangan dianggap klik di luar
+        document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) tutup(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutup(); });
+
+        ringkas();
+    })();
+</script>
 </x-layouts.app>

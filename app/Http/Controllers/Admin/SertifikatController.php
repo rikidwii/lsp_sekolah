@@ -83,25 +83,25 @@ class SertifikatController extends Controller
             fwrite($out, "\xEF\xBB\xBF");   // BOM agar Excel membaca UTF-8
             fwrite($out, "sep=;\r\n");      // agar Excel memakai titik koma sebagai pemisah
 
-            $tulis(['No', 'Nama Asesi', 'NIS/NISN', 'Asal Sekolah', 'Skema', 'Kode Skema', 'Status', 'Tanggal Terbit', 'Berlaku Hingga', 'Nomor Sertifikat']);
+           $tulis(['No', 'Nama Asesi', 'NIS/NISN', 'Asal Sekolah', 'Skema', 'Kode Skema', 'Status', 'Tanggal Terbit', 'Berlaku Hingga', 'Nomor Sertifikat']);
 
-            $no = 0;
-            foreach ($this->daftar($f, $hari)->cursor() as $r) {
-                $tulis(array_map([$this, 'aman'], [
-                    ++$no,
-                    $r->asesi,
-                    $r->nis_nisn,
-                    $r->asal_sekolah,
-                    $r->nama_skema,
-                    $r->kode_skema,
-                    self::LABEL[$this->olah($r, $hari)['status']],
-                    $r->tanggal_terbit,
-                    $r->tanggal_kadaluarsa,
-                    $r->nomor_sertifikat,
-                ]));
-            }
+                $no = 0;
+                foreach ($this->daftar($f, $hari)->cursor() as $r) {
+                    $tulis(array_map([$this, 'aman'], [
+                        ++$no,
+                        $r->asesi,
+                        $r->nis_nisn,
+                        $r->asal_sekolah,
+                        $r->nama_skema,
+                        $r->kode_skema,
+                        self::LABEL[$this->olah($r, $hari)['status']],
+                        $r->tanggal_terbit,
+                        $r->tanggal_kadaluarsa,
+                        $r->nomor_sertifikat,
+                    ]));
+                }
 
-            fclose($out);
+                fclose($out);
         }, 'sertifikat-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 

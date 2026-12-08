@@ -24,10 +24,8 @@
             <p class="text-sm text-slate-500 mt-1 max-w-2xl">Manajemen data akun administrator, asesor penguji berlisensi, dan asesi (siswa) dalam sistem LSP.</p>
         </div>
         <div class="flex items-center gap-3">
-            <button type="button" disabled title="Fitur belum tersedia" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-300 cursor-not-allowed">Ekspor Data</button>
-            <a href="{{ route('placeholder', ['title' => 'Tambah Pengguna']) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-medium">
-                <x-icon name="plus" /> Tambah Pengguna
-            </a>
+            <a href="{{ route('admin.pengguna.export', request()->query()) }}"
+                 class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Ekspor Data</a>
         </div>
     </div>
 
@@ -51,7 +49,7 @@
         <div class="bg-white border border-slate-100 border-b-4 border-b-amber-500 rounded-2xl p-5">
             <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Administrator</p>
             <p class="text-3xl font-bold text-slate-900 mt-2">{{ $stats['admin'] }} <span class="text-sm font-medium text-slate-500">Admin</span></p>
-            <p class="text-xs text-slate-400 mt-2"><span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1"></span>{{ $stats['super_admin'] }} Super Admin, {{ $stats['staf'] }} Admin Staf</p>
+            <p class="text-xs text-slate-400 mt-2"><span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1"></span>{{ $stats['super_admin'] }} Super Admin</p>
         </div>
     </div>
 
@@ -76,21 +74,11 @@
                 <input type="text" name="q" value="{{ $filters['search'] }}" placeholder="Cari nama, email, NIP, NISN, atau ID..."
                        class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </div>
-            <select name="akses" onchange="this.form.submit()" class="{{ $sel }}">
-                <option value="">Semua Hak Akses</option>
-                <option value="super_admin" @selected($filters['akses'] === 'super_admin')>Super Admin</option>
-                <option value="staf" @selected($filters['akses'] === 'staf')>Admin Staf</option>
-                <option value="asesor" @selected($filters['akses'] === 'asesor')>Asesor Penguji</option>
-                <option value="asesi" @selected($filters['akses'] === 'asesi')>Asesi (Siswa)</option>
-            </select>
             <select name="status" onchange="this.form.submit()" class="{{ $sel }}">
                 <option value="">Semua Status</option>
                 <option value="aktif" @selected($filters['status'] === 'aktif')>Aktif</option>
                 <option value="nonaktif" @selected($filters['status'] === 'nonaktif')>Nonaktif</option>
             </select>
-            <button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium hover:bg-slate-200">
-                <x-icon name="filter" /> Filter
-            </button>
         </form>
     </div>
 
@@ -105,7 +93,6 @@
                         <th class="text-left px-3 py-4 font-semibold">Bidang / Spesialisasi</th>
                         <th class="text-left px-3 py-4 font-semibold">Terakhir Aktif</th>
                         <th class="text-left px-3 py-4 font-semibold">Status Akun</th>
-                        <th class="text-right px-6 py-4 font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -165,31 +152,9 @@
                                     </button>
                                 </form>
                             </td>
-                            <td class="px-6 py-5">
-                                <div class="flex items-center justify-end gap-1 text-slate-400">
-                                    <a href="{{ route('placeholder', ['title' => 'Detail Pengguna']) }}" title="Lihat detail" class="p-2 rounded-lg hover:bg-slate-100 hover:text-slate-700"><x-icon name="eye" /></a>
-                                    <a href="{{ route('placeholder', ['title' => 'Edit Pengguna']) }}" title="Edit" class="p-2 rounded-lg hover:bg-slate-100 hover:text-slate-700"><x-icon name="pencil" /></a>
-
-                                    @if ($aktif)
-                                        @unless ($diri)
-                                            <form method="POST" action="{{ route('admin.pengguna.reset', $u) }}" onsubmit="return confirm(@js('Reset sandi '.$u->name.'? Sandi sementara akan dibuat dan ditampilkan sekali.'))">
-                                                @csrf
-                                                @method('PATCH')
-                                                <button type="submit" title="Reset sandi" class="p-2 rounded-lg hover:bg-slate-100 hover:text-slate-700"><x-icon name="key" /></button>
-                                            </form>
-                                        @endunless
-                                    @else
-                                        <form method="POST" action="{{ route('admin.pengguna.destroy', $u) }}" onsubmit="return confirm(@js('Hapus akun '.$u->name.'? Tindakan ini tidak dapat dibatalkan.'))">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" title="Hapus akun" class="p-2 rounded-lg hover:bg-rose-50 hover:text-rose-600"><x-icon name="trash" /></button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-6 py-12 text-center text-slate-400">Tidak ada pengguna yang cocok.</td></tr>
+                        <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400">Tidak ada pengguna yang cocok.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -206,4 +171,4 @@
             <x-pagination :paginator="$users" />
         </div>
     </div>
-</x-layouts.app>p
+</x-layouts.app>

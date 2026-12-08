@@ -8,11 +8,13 @@
             default => 'bg-slate-100 text-slate-600',
         };
         $avatarColors = ['bg-emerald-700', 'bg-sky-600', 'bg-violet-600', 'bg-amber-500', 'bg-rose-500'];
-        $chips = [
+    $chips = [
             ['label' => "Semua Skema ({$stats['total']})", 'params' => [], 'on' => ! $filters['status'] && ! $filters['jenis']],
             ['label' => "Aktif ({$stats['aktif']})", 'params' => ['status' => 'aktif'], 'on' => $filters['status'] === 'aktif'],
             ['label' => "Inaktif ({$stats['nonaktif']})", 'params' => ['status' => 'nonaktif'], 'on' => $filters['status'] === 'nonaktif'],
             ['label' => "KKNI ({$stats['kkni']})", 'params' => ['jenis' => 'kkni'], 'on' => $filters['jenis'] === 'kkni'],
+            ['label' => "Klaster ({$stats['klaster']})", 'params' => ['jenis' => 'klaster'], 'on' => $filters['jenis'] === 'klaster'],
+            ['label' => "Okupasi ({$stats['okupasi']})", 'params' => ['jenis' => 'okupasi'], 'on' => $filters['jenis'] === 'okupasi'],
         ];
     @endphp
 
@@ -31,10 +33,6 @@
             <p class="text-sm text-slate-500 mt-1 max-w-xl">Manajemen daftar skema kompetensi aktif, penetapan klaster kejuruan, unit kompetensi SKKNI, dan penugasan tim asesor penguji.</p>
         </div>
         <div class="flex items-center gap-3">
-            <button type="button" disabled title="Fitur belum tersedia"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-400 cursor-not-allowed">
-                <x-icon name="sync" /> Sinkronkan BNSP
-            </button>
             <a href="{{ route('admin.skema.create') }}"
                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-medium">
                 <x-icon name="plus" /> Tambah Skema Baru
@@ -57,7 +55,7 @@
         <div class="bg-white border border-slate-100 border-t-4 border-t-amber-500 rounded-2xl p-5">
             <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Skema Tidak Aktif</p>
             <p class="text-2xl font-bold text-slate-900 mt-2">{{ $stats['nonaktif'] }} Skema</p>
-            <p class="text-xs text-amber-600 mt-1">Belum dibuka untuk pendaftaran</p>
+            <p class="text-xs text-amber-600 mt-1">Telah selesai dilaksanakan</p>
         </div>
     </div>
 
@@ -69,11 +67,15 @@
         @endif
 
         <div class="flex flex-col lg:flex-row gap-3">
-            <div class="relative flex-1">
+           <div class="relative flex-1">
                 <x-icon name="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input type="text" name="q" value="{{ $filters['search'] }}"
-                       placeholder="Cari nama skema, kode kompetensi, atau kata kunci..."
-                       class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <input type="text" name="q" id="search-skema" value="{{ $filters['search'] }}"
+                    placeholder="Cari nama skema, kode kompetensi, atau kata kunci..."
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-10 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" id="search-clear" aria-label="Hapus pencarian"
+                        class="{{ $filters['search'] ? '' : 'hidden' }} absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-600">
+                    <x-icon name="close" class="w-4 h-4" />
+                </button>
             </div>
 
             <select name="kategori" onchange="this.form.submit()"
@@ -114,12 +116,12 @@
             <table class="w-full text-sm min-w-[900px]">
                 <thead class="bg-slate-50 text-slate-400 text-xs uppercase tracking-wide">
                     <tr>
-                        <th class="text-left px-6 py-4 font-semibold">Nama & Kode Skema</th>
+                        <th class="text-center px-6 py-4 font-semibold">Nama & Kode Skema</th>
                         <th class="text-left px-4 py-4 font-semibold">Kategori Keahlian</th>
                         <th class="text-left px-4 py-4 font-semibold">Jumlah Unit</th>
                         <th class="text-left px-4 py-4 font-semibold">Asesor Aktif</th>
                         <th class="text-left px-4 py-4 font-semibold">Status</th>
-                        <th class="text-right px-6 py-4 font-semibold">Aksi</th>
+                        <th class="text-center px-6 py-4 font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -181,7 +183,7 @@
                             </td>
 
                             <td class="px-6 py-4">
-                                <div class="flex items-center justify-end gap-1 text-slate-400">
+                                <div class="flex items-center justify-center gap-1 text-slate-400">
                                     <a href="{{ route('admin.skema.show', $item) }}" title="Lihat detail"
                                        class="p-2 rounded-lg hover:bg-slate-100 hover:text-slate-700"><x-icon name="eye" /></a>
                                     <a href="{{ route('admin.skema.edit', $item) }}" title="Edit"
@@ -246,4 +248,17 @@
             <p class="text-emerald-800/80 mt-1">Seluruh paket skema sertifikasi pada portal ini mengacu pada penetapan Standar Kompetensi Kerja Nasional Indonesia (SKKNI) yang telah diverifikasi oleh Badan Nasional Sertifikasi Profesi (BNSP). Pembaruan silabus dan perangkat asesmen otomatis diselaraskan dengan lisensi LSP-P1 Sekolah.</p>
         </div>
     </div>
+    <script>
+    (() => {
+        const input = document.getElementById('search-skema');
+        const clear = document.getElementById('search-clear');
+        if (!input || !clear) return;
+
+        input.addEventListener('input', () => clear.classList.toggle('hidden', input.value === ''));
+        clear.addEventListener('click', () => {
+            input.value = '';
+            input.form.submit();
+        });
+    })();
+</script>
 </x-layouts.app>

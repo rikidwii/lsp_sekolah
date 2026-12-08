@@ -134,9 +134,6 @@
                         <option value="{{ $i }}" @selected($filters['instansi'] === $i)>{{ $i }}</option>
                     @endforeach
                 </select>
-                <button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium hover:bg-slate-200">
-                    <x-icon name="filter" /> Filter Lanjutan
-                </button>
             </div>
         </form>
     </div>
@@ -154,7 +151,7 @@
                         <th class="text-left px-3 py-4 font-semibold">Bidang Kompetensi</th>
                         <th class="text-left px-3 py-4 font-semibold">Kelengkapan Berkas</th>
                         <th class="text-left px-3 py-4 font-semibold">Status</th>
-                        <th class="text-right px-6 py-4 font-semibold">Aksi</th>
+                        <th class="text-center px-6 py-4 font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -195,13 +192,12 @@
                                 <span class="inline-flex px-3 py-1 rounded-full text-xs font-medium {{ $statusStyle[$p->status_verifikasi] ?? 'bg-slate-100 text-slate-600' }}">{{ $p->status_label }}</span>
                             </td>
                             <td class="px-6 py-5">
-                                <div class="flex items-center justify-end gap-2">
+                                <div class="flex items-center justify-center">
                                     @if ($bisaDiputuskan)
                                         <a href="{{ route('admin.verifikasi.show', $p) }}" class="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold">Verifikasi →</a>
                                     @else
                                         <a href="{{ route('admin.verifikasi.show', $p) }}" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">Detail ›</a>
                                     @endif
-                                    <a href="{{ route('admin.verifikasi.show', $p) }}#berkas" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold">Tinjau Berkas</a>
                                 </div>
                             </td>
                         </tr>

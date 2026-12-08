@@ -50,10 +50,10 @@
                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium">
                 <x-icon name="download" class="w-4 h-4" /> Ekspor Excel
             </a>
-            <button type="button" onclick="window.print()" title="Buka dialog cetak, lalu pilih Simpan sebagai PDF"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium">
-                <x-icon name="printer" class="w-4 h-4" /> Ekspor PDF
-            </button>
+            <a href="{{ route('admin.laporan.pdf', $paramEkspor) }}" title="Unduh laporan sebagai PDF"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium">
+                <x-icon name="download" class="w-4 h-4" /> Ekspor PDF
+            </a>
         </div>
     </div>
 
@@ -178,10 +178,23 @@
 
                 <div class="relative flex items-end justify-between gap-1 sm:gap-3 h-44">
                     @foreach ($d['bulan'] as $b)
-                        <div class="flex-1 h-full flex items-end justify-center gap-1"
-                             title="{{ $b['panjang'] }}: {{ $b['total'] }} peserta, {{ $b['kompeten'] }} kompeten">
-                            <div class="w-full max-w-[14px] rounded-t bg-teal-200" style="height: {{ round($b['total'] / $maksBar * 100, 2) }}%"></div>
+                        @php
+                            $tinggiTotal = round($b['total'] / $maksBar * 100, 2);
+                            $persenBulan = $b['total'] > 0 ? round($b['kompeten'] / $b['total'] * 100, 1) : null;
+                        @endphp
+                        <div class="group relative flex-1 h-full flex items-end justify-center gap-1 rounded-md hover:bg-slate-50/80">
+                            <div class="w-full max-w-[14px] rounded-t bg-teal-200" style="height: {{ $tinggiTotal }}%"></div>
                             <div class="w-full max-w-[14px] rounded-t bg-emerald-600" style="height: {{ round($b['kompeten'] / $maksBar * 100, 2) }}%"></div>
+
+                            <div class="pointer-events-none hidden group-hover:block absolute left-1/2 -translate-x-1/2 z-20 w-44 rounded-xl bg-slate-900 text-white p-3 shadow-lg"
+                                style="bottom: calc({{ $tinggiTotal }}% + 10px)">
+                                <p class="text-xs font-bold">{{ $b['panjang'] }}</p>
+                                <div class="mt-2 space-y-1 text-[11px]">
+                                    <p class="flex justify-between"><span class="text-slate-300 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-200"></span>Total Peserta</span><b>{{ $n($b['total']) }}</b></p>
+                                    <p class="flex justify-between"><span class="text-slate-300 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Kompeten</span><b>{{ $n($b['kompeten']) }}</b></p>
+                                    <p class="flex justify-between border-t border-slate-700 pt-1"><span class="text-slate-300">Kelulusan</span><b>{{ $persenBulan !== null ? $p($persenBulan).'%' : '-' }}</b></p>
+                                </div>
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -243,21 +256,18 @@
         @if ($d['per_skema']->isEmpty())
             <p class="mt-6 text-sm text-slate-400 text-center py-6">Belum ada data kelulusan per skema pada periode ini.</p>
         @else
-            <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-4 mt-5">
+            <div class="mt-5 space-y-3">
                 @foreach ($d['per_skema'] as $s)
                     @php $lolos = $s['persen'] >= $ambang; @endphp
-                    <div class="rounded-2xl bg-slate-50 p-4">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold {{ $lolos ? 'text-emerald-800' : 'text-amber-700' }}">{{ $s['singkatan'] }}</span>
-                            <span class="font-bold text-slate-800">{{ $p($s['persen']) }}%</span>
+                    <div class="rounded-2xl bg-slate-50 px-5 py-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="font-semibold text-slate-800 text-sm">{{ $s['nama'] }}</p>
+                            <p class="font-bold text-lg {{ $lolos ? 'text-emerald-800' : 'text-amber-600' }}">{{ $p($s['persen']) }}%</p>
                         </div>
-                        <div class="h-2 rounded-full bg-slate-200 mt-3 overflow-hidden">
+                        <div class="h-3 rounded-full bg-slate-200 mt-2.5 overflow-hidden">
                             <div class="h-full rounded-full {{ $lolos ? 'bg-emerald-700' : 'bg-amber-500' }}" style="width: {{ min(100, $s['persen']) }}%"></div>
                         </div>
-                        <div class="flex items-end justify-between gap-2 mt-3 text-[11px] text-slate-500">
-                            <span class="leading-tight">{{ $s['nama'] }}</span>
-                            <span class="whitespace-nowrap">{{ $n($s['total']) }} Asesi</span>
-                        </div>
+                        <p class="mt-2 text-[11px] text-slate-500">{{ $n($s['total']) }} Asesi dinilai</p>
                     </div>
                 @endforeach
             </div>

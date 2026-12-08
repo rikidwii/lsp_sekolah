@@ -3,8 +3,11 @@
         $n = fn ($v) => number_format((int) $v, 0, ',', '.');
         $g = $grafik['g'];
         $mode = $grafik['mode'];
-        $tahun = $grafik['tahun'];
-        $urlGrafik = fn (string $m) => route('admin.dashboard', ['tahun' => $tahun, 'grafik' => $m]).'#grafik';
+        $dari = $grafik['dari'];
+    $sampai = $grafik['sampai'];
+    $perBulan = $grafik['perBulan'];
+    $rentangTeks = $perBulan ? (string) $dari : $dari.'–'.$sampai;
+    $urlGrafik = fn (string $m) => route('admin.dashboard', ['dari' => $dari, 'sampai' => $sampai, 'grafik' => $m]).'#grafik';
 
         $chip = fn (?bool $naik) => match ($naik) {
             true => 'bg-emerald-50 text-emerald-700',
@@ -114,7 +117,9 @@
             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div>
                     <h3 class="text-xl font-bold text-slate-900">Statistik Pendaftaran & Asesmen</h3>
-                    <p class="text-xs text-slate-400 mt-1">Data per bulan pada tahun kalender {{ $tahun }}</p>
+                    <p class="text-xs text-slate-400 mt-1">
+                        {{ $perBulan ? 'Data per bulan pada tahun kalender '.$dari : 'Data per tahun, '.$dari.' sampai '.$sampai }}
+                    </p>
                 </div>
 
                 <div class="flex items-center gap-2">
@@ -123,11 +128,17 @@
                         <a href="{{ $urlGrafik('kelulusan') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ $mode === 'kelulusan' ? 'bg-emerald-800 text-white' : 'text-slate-500 hover:text-slate-700' }}">Kelulusan</a>
                     </div>
 
-                    <form method="GET" action="{{ route('admin.dashboard') }}#grafik">
+                    <form method="GET" action="{{ route('admin.dashboard') }}#grafik" class="flex items-center gap-1.5">
                         <input type="hidden" name="grafik" value="{{ $mode }}">
-                        <select name="tahun" onchange="this.form.submit()" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <select name="dari" aria-label="Dari tahun" onchange="this.form.submit()" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                             @foreach ($grafik['tahunList'] as $th)
-                                <option value="{{ $th }}" @selected($th === $tahun)>{{ $th }}</option>
+                                <option value="{{ $th }}" @selected($th === $dari)>{{ $th }}</option>
+                            @endforeach
+                        </select>
+                        <span class="text-xs text-slate-400">s.d.</span>
+                        <select name="sampai" aria-label="Sampai tahun" onchange="this.form.submit()" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            @foreach ($grafik['tahunList'] as $th)
+                                <option value="{{ $th }}" @selected($th === $sampai)>{{ $th }}</option>
                             @endforeach
                         </select>
                     </form>
@@ -173,7 +184,7 @@
                 <div id="grafik-tip" class="hidden absolute z-10 w-56 rounded-xl bg-slate-900 text-white p-3 shadow-lg text-xs pointer-events-none"></div>
 
                 @if ($grafik['kosong'])
-                    <div class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 pointer-events-none">Belum ada data pada tahun {{ $tahun }}.</div>
+                    <div class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 pointer-events-none">Belum ada data pada tahun {{ $rentangTeks }}.</div>
                 @endif
             </div>
 

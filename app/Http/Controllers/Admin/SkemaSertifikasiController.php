@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use App\Models\Pendaftaran;
+use App\Services\JadwalAsesmenService;
 
 class SkemaSertifikasiController extends Controller
 {
@@ -52,6 +53,8 @@ class SkemaSertifikasiController extends Controller
             'kategori' => SkemaSertifikasi::whereNotNull('kategori')->distinct()->count('kategori'),
             'rata_unit' => $total > 0 ? (int) round(UnitKompetensi::count() / $total) : 0,
             'kkni' => SkemaSertifikasi::where('jenis_skema', 'kkni')->count(),
+            'klaster' => SkemaSertifikasi::where('jenis_skema', 'klaster')->count(),
+            'okupasi' => SkemaSertifikasi::where('jenis_skema', 'okupasi')->count(),
         ];
 
         return view('admin.skema.index', [
@@ -74,9 +77,9 @@ class SkemaSertifikasiController extends Controller
         ]);
     }
 
-    public function store(SkemaRequest $request): RedirectResponse
+    public function store(SkemaRequest $request, JadwalAsesmenService $jadwal): RedirectResponse
     {
-        $skema = DB::transaction(function () use ($request) {
+        $skema = DB::transaction(function () use ($request, $jadwal) {
             $data = $this->skemaData($request);
             $data['dibuat_oleh'] = $request->user()->id;
 
@@ -87,8 +90,9 @@ class SkemaSertifikasiController extends Controller
             $skema = SkemaSertifikasi::create($data);
             $this->syncUnits($skema, $request->input('units', []));
             $skema->asesor()->sync($request->input('asesor_ids', []));
+            $jadwal->sinkronDariSkema($skema, null, $request->user()->id);
 
-            return $skema;
+        return $skema;
         });
 
         return redirect()
@@ -133,12 +137,13 @@ class SkemaSertifikasiController extends Controller
         ]);
     }
 
-    public function update(SkemaRequest $request, SkemaSertifikasi $skema): RedirectResponse
+    public function update(SkemaRequest $request, SkemaSertifikasi $skema, JadwalAsesmenService $jadwal): RedirectResponse
     {
         $fileLama = null;
 
-        DB::transaction(function () use ($request, $skema, &$fileLama) {
-            $data = $this->skemaData($request);
+    DB::transaction(function () use ($request, $skema, $jadwal, &$fileLama) {
+        $data = $this->skemaData($request);
+        $tanggalLama = $skema->tanggal_pelaksanaan?->toDateString();
 
             if ($request->hasFile('silabus')) {
                 $fileLama = $skema->file_silabus;
@@ -149,10 +154,13 @@ class SkemaSertifikasiController extends Controller
             }
 
             $skema->update($data);
-            $this->syncUnits($skema, $request->input('units', []));
-            $skema->asesor()->sync($request->input('asesor_ids', []));
-        });
+        $this->syncUnits($skema, $request->input('units', []));
+        $skema->asesor()->sync($request->input('asesor_ids', []));
 
+        if ($skema->wasChanged(['tanggal_pelaksanaan', 'waktu_mulai', 'kuota_gelombang'])) {
+            $jadwal->sinkronDariSkema($skema, $tanggalLama, $request->user()->id);
+        }
+    });
         if ($fileLama) {
             Storage::disk('public')->delete($fileLama);
         }
