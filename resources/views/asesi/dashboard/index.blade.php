@@ -29,8 +29,13 @@
     <section class="{{ $card }} border-l-4 border-l-[#0d9488] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5"
              style="background:linear-gradient(90deg,#fff 55%,#ecfdf5)">
         <div class="relative shrink-0 self-start">
-            <div class="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl grid place-items-center text-2xl sm:text-3xl font-bold text-white"
-                 style="background:linear-gradient(135deg,#0f766e,#14b8a6)">{{ $initials }}</div>
+            @if ($user->foto_profil)
+                <img src="{{ asset('storage/' . $user->foto_profil) }}" alt="{{ $user->name }}"
+                     class="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl object-cover">
+            @else
+                <div class="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-2xl grid place-items-center text-2xl sm:text-3xl font-bold text-white"
+                     style="background:linear-gradient(135deg,#0f766e,#14b8a6)">{{ $initials }}</div>
+            @endif
             <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 ring-2 ring-white text-white grid place-items-center">
                 <svg class="w-3.5 h-3.5" stroke-width="3" {!! $a !!}>{!! $ic['check'] !!}</svg>
             </span>

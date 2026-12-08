@@ -12,7 +12,7 @@
   $skemaList   : array nama skema untuk dropdown filter
   $urlEkspor   : (opsional) URL ekspor dari server. Bila kosong, tombol mengekspor baris yang tampil ke CSV.
   Filter via query string (GET): ?status=semua|menunggu|proses|selesai &hasil=kompeten|belum_kompeten (hanya untuk status selesai)
-                                  &q= &skema= &tanggal=YYYY-MM-DD &page=
+                                  &q= &skema= &dari=YYYY-MM-DD &sampai=YYYY-MM-DD &page=
 --}}
 @php
     $c = fn ($d) => $d instanceof \Carbon\CarbonInterface ? $d : \Carbon\Carbon::parse($d);
@@ -22,8 +22,11 @@
     if ($hasil) { $status = 'selesai'; }
     $q        = trim((string) request('q', ''));
     $skemaF   = (string) request('skema', '');
-    $tanggalF = (string) request('tanggal', '');
-    $difilter = $status !== 'semua' || $q !== '' || $skemaF !== '' || $tanggalF !== '';
+    $tglValid = fn ($v): string => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($v)) ? trim($v) : '';
+    $dari     = $tglValid(request('dari'));
+    $sampai   = $tglValid(request('sampai'));
+    if ($dari !== '' && $sampai !== '' && $dari > $sampai) { [$dari, $sampai] = [$sampai, $dari]; }
+    $difilter = $status !== 'semua' || $q !== '' || $skemaF !== '' || $dari !== '' || $sampai !== '';
 
     // ===================== DATA DUMMY (dipakai bila controller belum mengirim $daftarAsesi) =====================
     $dummy = ! isset($daftarAsesi);
@@ -37,14 +40,16 @@
             ['id' => 5, 'nama' => 'Rian Hidayat',  'nis' => '21221005', 'sekolah' => 'SMK Negeri 12 Malang',  'skema' => 'Teknik Jaringan Madya',    'tanggal' => $d(2024, 10, 10), 'jam' => '08:30 - 11:30', 'ruang' => 'TUK Jaringan Lab 2',    'status' => 'belum_kompeten'],
         ])->map(fn ($r) => (object) ($r + ['foto' => null, 'url_nilai' => '#', 'url_lihat' => '#']));
 
-        $daftarAsesi = $semua->filter(function ($r) use ($status, $hasil, $q, $skemaF, $tanggalF, $c) {
+        $daftarAsesi = $semua->filter(function ($r) use ($status, $hasil, $q, $skemaF, $dari, $sampai, $c) {
             if ($status === 'menunggu' && $r->status !== 'menunggu') return false;
             if ($status === 'proses' && $r->status !== 'proses') return false;
             if ($status === 'selesai' && ! in_array($r->status, ['kompeten', 'belum_kompeten'], true)) return false;
             if ($hasil && $r->status !== $hasil) return false;
             if ($q !== '' && stripos($r->nama . ' ' . $r->nis, $q) === false) return false;
             if ($skemaF !== '' && $r->skema !== $skemaF) return false;
-            if ($tanggalF !== '' && $c($r->tanggal)->format('Y-m-d') !== $tanggalF) return false;
+            $tglRow = $c($r->tanggal)->format('Y-m-d');
+            if ($dari !== '' && $tglRow < $dari) return false;
+            if ($sampai !== '' && $tglRow > $sampai) return false;
             return true;
         })->values();
 
@@ -178,10 +183,10 @@
     </div>
 
     {{-- Tabel --}}
-    <div class="ad-in mt-6 {{ $card }} overflow-hidden" style="animation-delay:.3s">
+    <div class="ad-in mt-6 {{ $card }}" style="animation-delay:.3s">
 
         {{-- Tab status (tanpa scroller; "Selesai Dinilai" punya dropdown hasil) --}}
-        <div class="relative z-20 flex flex-wrap items-center justify-between gap-x-6 border-b border-slate-200 px-6">
+        <div class="relative z-30 flex flex-wrap items-center justify-between gap-x-6 rounded-t-2xl border-b border-slate-200 bg-white px-6">
             <nav class="flex flex-wrap items-center gap-x-8" aria-label="Filter status asesmen">
                 @foreach ($tabs as [$key, $lbl, $cnt, $badge])
                     @if ($key !== 'selesai')
@@ -223,14 +228,10 @@
                     @endif
                 @endforeach
             </nav>
-            <a href="{{ url()->current() }}" class="my-3 inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors {{ $difilter ? 'bg-emerald-50 text-[#0b5a49] hover:bg-emerald-100' : 'text-slate-500 hover:bg-slate-50 hover:text-[#0b5a49]' }}">
-                <svg class="h-4 w-4" {!! $a !!}>{!! $ic['refresh'] !!}</svg>Reset Filter
-                @if ($difilter)<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>@endif
-            </a>
         </div>
 
         {{-- Filter (GET, diproses server) --}}
-        <form id="ad-filter" method="GET" action="{{ url()->current() }}" class="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 px-6 py-5 lg:flex-row lg:items-center">
+        <form id="ad-filter" method="GET" action="{{ url()->current() }}" class="relative z-20 flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 px-6 py-5 lg:flex-row lg:items-center">
             @if ($status !== 'semua')<input type="hidden" name="status" value="{{ $status }}">@endif
             @if ($hasil)<input type="hidden" name="hasil" value="{{ $hasil }}">@endif
             <label class="relative flex-1">
@@ -239,19 +240,46 @@
                 <input id="ad-cari" type="search" name="q" value="{{ $q }}" placeholder="Cari nama atau NISN asesi..." class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 focus:border-[#0b5a49] focus:outline-none focus:ring-4 focus:ring-emerald-100">
                 <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px] text-slate-400 sm:inline">/</kbd>
             </label>
-            <label class="relative lg:w-[257px]">
-                <span class="sr-only">Skema sertifikasi</span>
-                <select name="skema" data-auto class="h-11 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-4 pr-10 text-sm text-slate-800 shadow-sm transition focus:border-[#0b5a49] focus:outline-none focus:ring-4 focus:ring-emerald-100">
-                    <option value="">Semua Skema Sertifikasi</option>
-                    @foreach ($skemaList as $sk)<option value="{{ $sk }}" @selected($skemaF === $sk)>{{ $sk }}</option>@endforeach
-                </select>
-                <svg class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" {!! $a !!}>{!! $ic['chevron'] !!}</svg>
-            </label>
-            <label class="relative flex h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white pl-4 pr-3.5 text-sm shadow-sm transition focus-within:border-[#0b5a49] focus-within:ring-4 focus-within:ring-emerald-100 lg:w-[160px]">
-                <span id="ad-tgl-teks" class="{{ $tanggalF ? 'text-slate-700' : 'text-slate-400' }}">{{ $tanggalF ? \Carbon\Carbon::parse($tanggalF)->format('d / m / Y') : 'dd / mm / yyyy' }}</span>
-                <svg class="h-[18px] w-[18px] shrink-0 text-slate-500" {!! $a !!}>{!! $ic['calendar'] !!}</svg>
-                <input type="date" id="ad-tgl" name="tanggal" value="{{ $tanggalF }}" aria-label="Tanggal asesmen" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-            </label>
+            <div class="flex items-center gap-3">
+                <label class="relative flex-1 lg:w-[257px] lg:flex-none">
+                    <span class="sr-only">Skema sertifikasi</span>
+                    <select name="skema" data-auto class="h-11 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-4 pr-10 text-sm text-slate-800 shadow-sm transition focus:border-[#0b5a49] focus:outline-none focus:ring-4 focus:ring-emerald-100">
+                        <option value="">Semua Skema Sertifikasi</option>
+                        @foreach ($skemaList as $sk)<option value="{{ $sk }}" @selected($skemaF === $sk)>{{ $sk }}</option>@endforeach
+                    </select>
+                    <svg class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" {!! $a !!}>{!! $ic['chevron'] !!}</svg>
+                </label>
+                {{-- Filter rentang tanggal asesmen: ikon kalender, klik untuk memilih tanggal mulai s/d selesai --}}
+                @php
+                    $rangeAktif = $dari !== '' || $sampai !== '';
+                    $rangeTitle = $rangeAktif
+                        ? 'Tanggal asesmen: ' . ($dari ? $c($dari)->locale('id')->translatedFormat('d M Y') : '...') . ($sampai && $sampai !== $dari ? ' – ' . $c($sampai)->locale('id')->translatedFormat('d M Y') : '')
+                        : 'Filter rentang tanggal asesmen';
+                @endphp
+                <div class="relative shrink-0" data-range>
+                    <input type="hidden" name="dari" value="{{ $dari }}" data-from>
+                    <input type="hidden" name="sampai" value="{{ $sampai }}" data-to>
+                    <button type="button" data-range-btn data-active="{{ $rangeAktif ? 'true' : 'false' }}" aria-haspopup="dialog" aria-expanded="false" title="{{ $rangeTitle }}" aria-label="{{ $rangeTitle }}"
+                            class="relative grid h-11 w-11 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-emerald-300 hover:bg-slate-50 hover:text-[#0b5a49] focus:outline-none focus:ring-4 focus:ring-emerald-100 data-[active=true]:border-[#0b5a49] data-[active=true]:bg-emerald-50 data-[active=true]:text-[#0b5a49]">
+                        <svg class="h-[18px] w-[18px]" {!! $a !!}>{!! $ic['calendar'] !!}</svg>
+                        <span data-range-dot class="{{ $rangeAktif ? '' : 'hidden' }} absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#0b5a49] ring-2 ring-white"></span>
+                    </button>
+                    <div data-range-pop role="dialog" aria-label="Pilih rentang tanggal asesmen" class="hidden absolute right-0 top-full z-30 mt-2 w-[288px] rounded-xl border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,23,42,.16)]">
+                        <div class="flex items-center justify-between">
+                            <button type="button" data-rp-prev aria-label="Bulan sebelumnya" class="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><svg class="h-4 w-4" {!! $a !!}>{!! $ic['chevl'] !!}</svg></button>
+                            <p data-rp-title class="text-sm font-bold text-slate-900"></p>
+                            <button type="button" data-rp-next aria-label="Bulan berikutnya" class="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><svg class="h-4 w-4" {!! $a !!}>{!! $ic['chevr'] !!}</svg></button>
+                        </div>
+                        <div class="mt-3 grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400">@foreach (['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'] as $hh)<span>{{ $hh }}</span>@endforeach</div>
+                        <div data-rp-grid class="mt-1.5 grid grid-cols-7 gap-y-1"></div>
+                        <p data-rp-label class="mt-3 border-t border-slate-100 pt-3 text-center text-[11px] font-semibold text-slate-600">Pilih tanggal mulai</p>
+                        <div class="mt-3 flex gap-2">
+                            <button type="button" data-rp-reset class="flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">Reset</button>
+                            <button type="button" data-rp-apply class="flex-1 cursor-pointer rounded-lg bg-[#0b5a49] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#074237]">Terapkan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </form>
 
         {{-- Tabel asesi --}}
@@ -275,7 +303,7 @@
                         @endphp
                         <tr class="ad-in group transition-colors hover:bg-emerald-50/40" style="animation-delay:{{ min($loop->index, 8) * 0.05 }}s"
                             data-row data-nama="{{ $r->nama }}" data-nis="{{ $r->nis }}" data-sekolah="{{ $r->sekolah }}" data-skema="{{ $r->skema ?? '' }}"
-                            data-tanggal="{{ $tg?->format('Y-m-d') }}" data-jam="{{ $r->jam ?? '' }}" data-ruang="{{ $r->ruang ?? '' }}" data-status="{{ $stLabel[$r->status ?? ''] ?? '' }}">
+                            data-tanggal="{{ $tg ? $tg->locale('id')->translatedFormat('d F Y') : 'Belum dijadwalkan' }}" data-jam="{{ $r->jam ?? '' }}" data-status="{{ $stLabel[$r->status ?? ''] ?? '' }}">
                             <td class="px-6 py-9 transition-shadow group-hover:shadow-[inset_3px_0_0_0_#0b5a49]">
                                 <div class="flex items-center gap-4">
                                     @if (!empty($r->foto))
@@ -343,7 +371,7 @@
         </div>
 
         {{-- Footer: info + paginasi --}}
-        <div class="flex flex-col items-start justify-between gap-4 border-t border-slate-200 bg-slate-50/50 px-6 py-5 sm:flex-row sm:items-center">
+        <div class="flex flex-col items-start justify-between gap-4 rounded-b-2xl border-t border-slate-200 bg-slate-50/50 px-6 py-5 sm:flex-row sm:items-center">
             <p class="text-sm text-slate-500">Menampilkan <b class="font-semibold text-slate-800">{{ $pg['from'] }}</b> sampai <b class="font-semibold text-slate-800">{{ $pg['to'] }}</b> dari <b class="font-semibold text-slate-800">{{ $pg['total'] }}</b> data asesi</p>
             <nav class="flex items-center gap-2 text-sm" aria-label="Paginasi">
                 @if ($pg['cur'] > 1)
@@ -376,15 +404,70 @@
     if (!root) return;
     const form = document.getElementById('ad-filter');
 
-    // Dropdown skema & tanggal: filter langsung dikirim ke server (query string)
+    // Dropdown skema & kalender rentang tanggal: filter langsung dikirim ke server (query string)
     form.querySelectorAll('[data-auto]').forEach((el) => el.addEventListener('change', () => form.submit()));
-    const tgl = document.getElementById('ad-tgl');
-    tgl.addEventListener('click', () => { try { tgl.showPicker && tgl.showPicker(); } catch (e) { /* abaikan */ } });
-    tgl.addEventListener('change', () => {
-        const teks = document.getElementById('ad-tgl-teks');
-        if (tgl.value) { const [y, m, d] = tgl.value.split('-'); teks.textContent = d + ' / ' + m + ' / ' + y; }
-        form.submit();
-    });
+
+    const rng = root.querySelector('[data-range]');
+    if (rng) {
+        const from = rng.querySelector('[data-from]'), to = rng.querySelector('[data-to]');
+        const rBtn = rng.querySelector('[data-range-btn]'), pop = rng.querySelector('[data-range-pop]');
+        const rpTitle = pop.querySelector('[data-rp-title]'), rpGrid = pop.querySelector('[data-rp-grid]'), rpLabel = pop.querySelector('[data-rp-label]');
+        const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const pad = (n) => String(n).padStart(2, '0');
+        const kunci = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const fmt = (k) => { const [y, m, d] = k.split('-'); return `${+d} ${BLN[m - 1].slice(0, 3)} ${y}`; };
+        let st = from.value || '', en = to.value || '', view = new Date();
+        view = new Date(view.getFullYear(), view.getMonth(), 1);
+
+        const label = () => { rpLabel.textContent = !st ? 'Pilih tanggal mulai' : !en ? `${fmt(st)} – pilih tanggal akhir` : (st === en ? fmt(st) : `${fmt(st)} – ${fmt(en)}`); };
+        const gambar = () => {
+            rpTitle.textContent = `${BLN[view.getMonth()]} ${view.getFullYear()}`;
+            rpGrid.innerHTML = '';
+            const start = new Date(view); start.setDate(1 - view.getDay());
+            for (let i = 0; i < 42; i++) {
+                const d = new Date(start); d.setDate(start.getDate() + i);
+                if (i === 35 && d.getMonth() !== view.getMonth()) break;
+                const k = kunci(d), luar = d.getMonth() !== view.getMonth();
+                const ujung = k === st || k === en, tengah = st && en && k > st && k < en;
+                const b = document.createElement('button');
+                b.type = 'button'; b.textContent = d.getDate();
+                b.className = 'cursor-pointer h-8 text-xs transition-colors ' + (ujung ? 'bg-[#0b5a49] text-white font-bold rounded-lg' : tengah ? 'bg-emerald-100 text-emerald-900 font-semibold' : (luar ? 'text-slate-300 hover:bg-slate-100 rounded-lg' : 'text-slate-700 hover:bg-slate-100 rounded-lg'));
+                if (k === st && en && st !== en) b.classList.add('rounded-r-none');
+                if (k === en && st !== en) b.classList.add('rounded-l-none');
+                b.addEventListener('click', () => {
+                    if (!st || (st && en)) { st = k; en = ''; }
+                    else if (k < st) { st = k; }
+                    else { en = k; }
+                    label(); gambar();
+                });
+                rpGrid.appendChild(b);
+            }
+        };
+        const tutupRange = () => { pop.classList.add('hidden'); rBtn.setAttribute('aria-expanded', 'false'); };
+        const terapkan = () => {
+            from.value = st; to.value = st ? (en || st) : '';
+            from.disabled = !from.value; to.disabled = !to.value;
+            tutupRange();
+            form.submit();
+        };
+        rBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const buka = pop.classList.contains('hidden');
+            pop.classList.toggle('hidden', !buka); rBtn.setAttribute('aria-expanded', String(buka));
+            if (buka) {
+                st = from.value || ''; en = to.value || '';
+                if (st) { const [y, m] = st.split('-'); view = new Date(+y, m - 1, 1); }
+                label(); gambar();
+            }
+        });
+        pop.querySelector('[data-rp-prev]').addEventListener('click', () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); gambar(); });
+        pop.querySelector('[data-rp-next]').addEventListener('click', () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); gambar(); });
+        pop.querySelector('[data-rp-reset]').addEventListener('click', () => { st = ''; en = ''; terapkan(); });
+        pop.querySelector('[data-rp-apply]').addEventListener('click', () => { terapkan(); });
+        pop.addEventListener('click', (e) => e.stopPropagation());
+        document.addEventListener('click', (e) => { if (!rng.contains(e.target)) tutupRange(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.classList.contains('hidden')) { tutupRange(); rBtn.focus(); } });
+    }
 
     // Pintasan "/" untuk fokus ke kolom cari
     const cari = document.getElementById('ad-cari');
@@ -406,15 +489,24 @@
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.classList.contains('hidden')) { set(false); btn.focus(); } });
     }
 
-    // Ekspor Data (CSV dari baris yang sedang tampil)
+    // Ekspor Data (CSV fallback dari baris yang sedang tampil bila $urlEkspor tidak diset)
     const ekspor = document.getElementById('ad-ekspor');
     if (ekspor) ekspor.addEventListener('click', () => {
         const rows = [...root.querySelectorAll('[data-row]')];
         const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-        const lines = [['Nama', 'NIS', 'Asal Sekolah', 'Skema Sertifikasi', 'Tanggal', 'Waktu', 'Ruang TUK', 'Status'].map(esc).join(',')];
+        const escText = (v) => '"=""' + String(v ?? '').replace(/"/g, '""') + '"""';
+        const lines = [['Nama', 'NIS/NISN', 'Asal Sekolah', 'Skema Sertifikasi', 'Tanggal', 'Waktu', 'Status'].map(esc).join(',')];
         rows.forEach((r) => {
             const d = r.dataset;
-            lines.push([d.nama, d.nis, d.sekolah, d.skema, d.tanggal, d.jam ? d.jam + ' WIB' : '', d.ruang, d.status].map(esc).join(','));
+            lines.push([
+                esc(d.nama),
+                d.nis && d.nis !== '-' ? escText(d.nis) : esc('-'),
+                esc(d.sekolah),
+                esc(d.skema),
+                esc(d.tanggal),
+                esc(d.jam ? d.jam + ' WIB' : '-'),
+                esc(d.status),
+            ].join(','));
         });
         const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');

@@ -9,10 +9,10 @@
         'Sep' => 'September', 'Okt' => 'Oktober', 'Nov' => 'November', 'Des' => 'Desember',
     ];
 
-    // Skala sumbu Y dinamis: selalu cukup untuk nilai tertinggi (kelipatan 10, minimal 40)
+    // Skala sumbu Y bertahap (kelipatan 5): mulai 0-5; begitu nilai tertinggi mencapai 5 skala naik jadi 10, dst.
     $maxTotal = (int) (collect($bulanData)->max('total') ?? 0);
-    $axisMax  = max(40, (int) (ceil($maxTotal / 10) * 10));
-    $ticks    = range($axisMax, 0, -10);
+    $axisMax  = max(5, (int) ((floor($maxTotal / 5) + 1) * 5));
+    $ticks    = range($axisMax, 0, -5);
 
     $totalKompeten = (int) ($statusKelulusan['kompeten'] ?? 58);
     $totalProses   = (int) ($statusKelulusan['sedang_proses'] ?? 18);
@@ -26,11 +26,14 @@
     $donutSegmen = [];
     $mulai = 0;
     foreach ([
-        ['p' => ($totalKompeten / $totalPeriode) * 100, 'warna' => $warnaDonut['lulus'],  'delay' => 750],
-        ['p' => ($totalProses / $totalPeriode) * 100,   'warna' => $warnaDonut['proses'], 'delay' => 1050],
-        ['p' => ($totalBelum / $totalPeriode) * 100,    'warna' => $warnaDonut['belum'],  'delay' => 1250],
+        ['p' => ($totalKompeten / $totalPeriode) * 100, 'warna' => $warnaDonut['lulus'],  'delay' => 750,  'label' => 'Kompeten (Lulus)', 'jumlah' => $totalKompeten],
+        ['p' => ($totalProses / $totalPeriode) * 100,   'warna' => $warnaDonut['proses'], 'delay' => 1050, 'label' => 'Sedang Proses',    'jumlah' => $totalProses],
+        ['p' => ($totalBelum / $totalPeriode) * 100,    'warna' => $warnaDonut['belum'],  'delay' => 1250, 'label' => 'Belum Kompeten',   'jumlah' => $totalBelum],
     ] as $seg) {
         $donutSegmen[] = [
+            'label'   => $seg['label'],
+            'jumlah'  => $seg['jumlah'],
+            'persen'  => round($seg['p'], 1),
             'panjang' => number_format($seg['p'], 3, '.', ''),
             'sisa'    => number_format(100 - $seg['p'], 3, '.', ''),
             'offset'  => number_format(-$mulai, 3, '.', ''),
@@ -65,6 +68,9 @@
         animation: dash-donut-draw .9s cubic-bezier(.4, 0, .2, 1) backwards;
         animation-delay: var(--d, 0ms);
     }
+    #asesor-dashboard .donut-seg { cursor: pointer; transition: stroke-width .2s ease, opacity .2s ease; }
+    #asesor-dashboard .donut-seg:hover, #asesor-dashboard .donut-seg:focus { stroke-width: 34; outline: none; }
+    #asesor-dashboard .donut-wrap:hover .donut-seg:not(:hover) { opacity: .55; }
     @keyframes dash-rise     { from { opacity: 0; transform: translateY(18px); } }
     @keyframes dash-bar-grow { from { opacity: 0; transform: scaleY(0); } }
     @keyframes dash-pop      { from { opacity: 0; transform: scale(.85); } }
@@ -166,9 +172,13 @@
             <div class="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
                 {{-- Avatar Inisial + Badge Centang --}}
                 <div class="anim-pop relative shrink-0" style="--d:250ms">
-                    <div class="avatar-grad h-16 w-16 sm:h-[68px] sm:w-[68px] rounded-2xl ring-4 ring-white flex items-center justify-center text-lg sm:text-xl font-bold text-white tracking-wide">
-                        {{ str($namaAsesor)->explode(' ')->filter()->take(2)->map(fn($w) => mb_substr($w, 0, 1))->implode('') ?: 'BS' }}
-                    </div>
+                    @if (!empty($fotoProfil))
+                        <img src="{{ $fotoProfil }}" alt="{{ $namaAsesor }}" class="h-16 w-16 sm:h-[68px] sm:w-[68px] rounded-2xl ring-4 ring-white object-cover">
+                    @else
+                        <div class="avatar-grad h-16 w-16 sm:h-[68px] sm:w-[68px] rounded-2xl ring-4 ring-white flex items-center justify-center text-lg sm:text-xl font-bold text-white tracking-wide">
+                            {{ str($namaAsesor)->explode(' ')->filter()->take(2)->map(fn($w) => mb_substr($w, 0, 1))->implode('') ?: 'BS' }}
+                        </div>
+                    @endif
                     <span class="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-sky-500 text-white ring-2 ring-white flex items-center justify-center" title="Terverifikasi">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" />
@@ -510,23 +520,6 @@
                                             <span>{{ $jd['waktu'] }}</span>
                                         </span>
 
-                                        @if (($jd['metode'] ?? 'offline') === 'online')
-                                            <span class="inline-flex items-center gap-1 font-medium text-sky-600">
-                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <rect width="14" height="10" x="2" y="7" rx="2" />
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m16 11 6-3v8l-6-3" />
-                                                </svg>
-                                                <span>{{ $jd['lokasi'] }}</span>
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center gap-1">
-                                                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <rect width="16" height="12" x="4" y="4" rx="2" />
-                                                    <path stroke-linecap="round" d="M8 20h8M12 16v4" />
-                                                </svg>
-                                                <span>{{ $jd['lokasi'] }}</span>
-                                            </span>
-                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -567,11 +560,21 @@
             </div>
 
             {{-- Donut Ring (3 warna saja, tanpa ring abu-abu) --}}
-            <div class="my-5 relative mx-auto w-full max-w-[250px] aspect-square flex items-center justify-center">
-                <svg class="w-full h-full -rotate-90" viewBox="0 0 200 200" aria-hidden="true">
+            <div class="donut-wrap my-5 relative mx-auto w-full max-w-[250px] aspect-square flex items-center justify-center">
+                {{-- Pop up detail saat segmen donut di-hover --}}
+                <div id="donut-tip" class="pointer-events-none absolute z-30 hidden w-44 rounded-xl border border-slate-200/70 bg-white/90 backdrop-blur-md px-3.5 py-2.5 shadow-[0_10px_25px_-5px_rgba(15,23,42,.18)]" role="status">
+                    <div class="flex items-center gap-2">
+                        <span id="donut-tip-dot" class="h-2 w-2 rounded-full"></span>
+                        <span id="donut-tip-label" class="text-[11px] font-bold text-slate-800"></span>
+                    </div>
+                    <div class="mt-1.5 flex items-center justify-between text-[11px]"><span class="text-slate-500">Jumlah</span><span id="donut-tip-jumlah" class="font-bold text-slate-800"></span></div>
+                    <div class="mt-1 flex items-center justify-between text-[11px]"><span class="text-slate-500">Persentase</span><span id="donut-tip-persen" class="font-bold text-slate-800"></span></div>
+                </div>
+                <svg class="relative z-10 w-full h-full -rotate-90" viewBox="0 0 200 200" role="img" aria-label="Status kelulusan periode ini">
                     @foreach ($donutSegmen as $seg)
                         @if ((float) $seg['panjang'] > 0)
-                            <circle class="anim-donut" cx="100" cy="100" r="84" fill="none"
+                            <circle class="anim-donut donut-seg" cx="100" cy="100" r="84" fill="none" tabindex="0"
+                                    data-label="{{ $seg['label'] }}" data-jumlah="{{ $seg['jumlah'] }}" data-persen="{{ $seg['persen'] }}" data-warna="{{ $seg['warna'] }}"
                                     stroke="{{ $seg['warna'] }}" stroke-width="28"
                                     pathLength="100"
                                     stroke-dasharray="{{ $seg['panjang'] }} {{ $seg['sisa'] }}"
@@ -581,7 +584,7 @@
                     @endforeach
                 </svg>
 
-                <div class="anim-pop absolute inset-0 flex flex-col items-center justify-center text-center" style="--d:1100ms">
+                <div class="anim-pop pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center" style="--d:1100ms">
                     <span class="text-4xl font-extrabold text-slate-900 tracking-tight leading-none">{{ $persenKompeten }}%</span>
                     <span class="mt-1.5 text-sm font-medium text-slate-500">{{ $statusKelulusan['label_tengah'] ?? 'Lulus' }}</span>
                 </div>
@@ -620,6 +623,35 @@
 
 {{-- Tanggal real-time: memakai waktu perangkat saat halaman dibuka, diperbarui tiap menit (ganti hari otomatis) --}}
 <script>
+    // Pop up detail donut: tampil saat segmen di-hover / difokuskan
+    (function () {
+        var wrap = document.querySelector('.donut-wrap'), tip = document.getElementById('donut-tip');
+        if (!wrap || !tip) return;
+        var $ = function (id) { return document.getElementById(id); };
+        function isi(seg) {
+            $('donut-tip-label').textContent = seg.dataset.label;
+            $('donut-tip-jumlah').textContent = seg.dataset.jumlah + ' Asesi';
+            $('donut-tip-persen').textContent = String(seg.dataset.persen).replace('.', ',') + '%';
+            $('donut-tip-dot').style.background = seg.dataset.warna;
+        }
+        function taruh(x, y) {
+            var r = wrap.getBoundingClientRect();
+            var left = Math.min(Math.max(x - r.left + 14, 0), r.width - tip.offsetWidth);
+            var top = Math.max(y - r.top - tip.offsetHeight - 12, 0);
+            tip.style.left = left + 'px'; tip.style.top = top + 'px';
+        }
+        wrap.querySelectorAll('.donut-seg').forEach(function (seg) {
+            seg.addEventListener('mouseenter', function (e) { isi(seg); tip.classList.remove('hidden'); taruh(e.clientX, e.clientY); });
+            seg.addEventListener('mousemove', function (e) { taruh(e.clientX, e.clientY); });
+            seg.addEventListener('mouseleave', function () { tip.classList.add('hidden'); });
+            seg.addEventListener('focus', function () {
+                isi(seg); tip.classList.remove('hidden');
+                var b = seg.getBoundingClientRect(); taruh(b.left + b.width / 2, b.top + b.height / 2);
+            });
+            seg.addEventListener('blur', function () { tip.classList.add('hidden'); });
+        });
+    })();
+
     (function () {
         var el = document.getElementById('tanggal-realtime');
         if (!el) return;

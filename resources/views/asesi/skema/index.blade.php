@@ -84,7 +84,7 @@
         ['Lengkapi APL-01 & APL-02', 'Upload rapor, surat rekomendasi, dan bukti portofolio.'],
         ['Verifikasi Oleh Tim Asesor', 'Pemeriksaan kelayakan sebelum penetapan jadwal uji.'],
         ['Uji Asesmen Praktik di TUK', 'Pelaksanaan tes teori, demonstrasi lab, dan wawancara.'],
-        ['Rapat Pleno & Cetak Sertifikat', 'Penetapan asesi kompeten dan penerbitan sertifikat BNSP.'],
+        ['Penilaian & Cetak Sertifikat', 'Penetapan asesi kompeten dan penerbitan sertifikat BNSP.'],
     ];
 @endphp
 

@@ -84,8 +84,8 @@ class SkemaController extends Controller
             ->map(fn ($s) => (object) [
                 'kode'        => $s->kode_skema,
                 'nama'        => $s->nama_skema,
-                'jenis'       => $s->tipe ?? 'Klaster',
-                'warna'       => $this->warna($s->tipe),
+                'jenis'       => $this->jenis($s),
+                'warna'       => $this->warna($this->jenis($s)),
                 'ikon'        => $this->ikonIndex($s->kategori),
                 'jumlah_unit' => $s->unit_count,
                 'deskripsi'   => Str::limit(strip_tags((string) $s->deskripsi), 140),
@@ -108,7 +108,7 @@ class SkemaController extends Controller
 
         return (object) [
             'kode'                => $p->skema->kode_skema,
-            'jenis'               => $p->skema->tipe ?? 'Klaster',
+            'jenis'               => $this->jenis($p->skema),
             'nama'                => $p->skema->nama_skema,
             'deskripsi'           => Str::limit(strip_tags((string) $p->skema->deskripsi), 220),
             'status_proses'       => TahapPendaftaran::STATUS_PROSES[$kunci] ?? '-',
@@ -163,12 +163,12 @@ class SkemaController extends Controller
         $daftarSkema = $skema->map(fn ($s) => (object) [
             'kode'        => $s->kode_skema,
             'nama'        => $s->nama_skema,
-            'tipe'        => $s->tipe ?? 'Klaster',
+            'tipe'        => $this->jenis($s),
             'durasi'      => $s->durasi_ujian,
             'jumlah_unit' => $s->unit_count,
             'kategori'    => $s->kategori ?: 'Umum',
             'ikon'        => $this->ikonDaftar($s->kategori),
-            'tone'        => ['Klaster' => 'teal', 'Okupasi' => 'cyan', 'KKNI' => 'blue'][$s->tipe ?? 'Klaster'] ?? 'teal',
+            'tone'        => ['Klaster' => 'teal', 'Okupasi' => 'cyan', 'KKNI' => 'blue'][$this->jenis($s)] ?? 'teal',
             'status'      => 'tersedia',
             'url_detail'  => route('asesi.skema.detail', ['skema' => $s->kode_skema]),
         ]);
@@ -441,7 +441,7 @@ class SkemaController extends Controller
         $data = (object) [
             'kode'              => $s->kode_skema,
             'nama'              => $s->nama_skema,
-            'tipe'              => $s->tipe ?? 'Klaster',
+            'tipe'              => $this->jenis($s),
             'status'            => ucfirst((string) $s->status),
             'deskripsi'         => preg_split('/\R+/', trim((string) $s->deskripsi), -1, PREG_SPLIT_NO_EMPTY) ?: [],
             'peluang_karir'     => (array) ($s->peluang_karir ?? []),
@@ -527,9 +527,28 @@ class SkemaController extends Controller
     /*  Helper tampilan                                                       */
     /* ===================================================================== */
 
+    /** Jenis skema sesuai pilihan admin (kolom jenis_skema): Klaster | Okupasi | KKNI. */
+    private function jenis(?SkemaSertifikasi $s): string
+    {
+        return ['klaster' => 'Klaster', 'okupasi' => 'Okupasi', 'kkni' => 'KKNI'][strtolower((string) ($s?->jenis_skema ?? 'klaster'))] ?? 'Klaster';
+    }
+
+    /** Tautan unduh silabus (lewat route aplikasi, tidak bergantung pada APP_URL/storage:link). */
     private function urlSilabus(SkemaSertifikasi $s): ?string
     {
-        return $s->file_silabus ? Storage::disk('public')->url($s->file_silabus) : null;
+        return ($s->file_silabus && Storage::disk('public')->exists($s->file_silabus))
+            ? route('asesi.skema.silabus', ['kode' => $s->kode_skema])
+            : null;
+    }
+
+    public function silabus(Request $request, string $kode)
+    {
+        $s = SkemaSertifikasi::where('kode_skema', $kode)->firstOrFail();
+        abort_unless($s->file_silabus && Storage::disk('public')->exists($s->file_silabus), 404, 'Silabus belum tersedia.');
+
+        $ext = pathinfo($s->file_silabus, PATHINFO_EXTENSION);
+
+        return Storage::disk('public')->download($s->file_silabus, 'Silabus-' . Str::slug($s->kode_skema) . ($ext ? '.' . $ext : ''));
     }
 
     private function warna(?string $tipe): string

@@ -309,7 +309,7 @@
                             Nomor WhatsApp / HP
                         </label>
                         <input type="text" name="no_hp"
-                               value="{{ old('no_hp', $user->no_hp ?? '') }}"
+                               value="{{ old('no_hp', $user->phone ?? $user->no_hp ?? '') }}"
                                placeholder="08xxxxxxxxxx"
                                class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs sm:text-sm text-slate-800 focus:border-[#0b5a49] focus:outline-none focus:ring-2 focus:ring-emerald-100">
                     </div>
@@ -338,32 +338,12 @@
                             Alamat Domisili Lengkap
                         </label>
                         <input type="text" name="alamat"
-                               value="{{ old('alamat', $user->alamat ?? '') }}"
+                               value="{{ old('alamat', $user->address ?? $user->alamat ?? '') }}"
                                placeholder="Alamat lengkap asesor"
                                class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs sm:text-sm text-slate-800 focus:border-[#0b5a49] focus:outline-none focus:ring-2 focus:ring-emerald-100">
                     </div>
                 </div>
 
-                {{-- Info Rekening / Honorarium --}}
-                <div class="pt-3 border-t border-slate-100 space-y-3">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Bank &amp; Rekening Honorarium Asesmen
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="text" name="bank_nama"
-                               value="{{ old('bank_nama', $extraMeta['bank_nama'] ?? '') }}"
-                               placeholder="Nama Bank"
-                               class="h-9 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs text-slate-800 focus:bg-white focus:border-[#0b5a49] focus:outline-none">
-                        <input type="text" name="bank_rekening"
-                               value="{{ old('bank_rekening', $extraMeta['bank_rekening'] ?? '') }}"
-                               placeholder="No. Rekening"
-                               class="h-9 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs font-mono text-slate-800 focus:bg-white focus:border-[#0b5a49] focus:outline-none">
-                        <input type="text" name="bank_atas_nama"
-                               value="{{ old('bank_atas_nama', $extraMeta['bank_atas_nama'] ?? '') }}"
-                               placeholder="Atas Nama"
-                               class="h-9 rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs text-slate-800 focus:bg-white focus:border-[#0b5a49] focus:outline-none">
-                    </div>
-                </div>
             </form>
 
             {{-- Form Hapus Foto Terpisah --}}
@@ -401,8 +381,8 @@
                     @csrf
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Kompetensi / Sertifikat *</label>
-                            <input type="text" name="nama_kompetensi" required
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Keterangan (opsional, kosong = pakai nama file)</label>
+                            <input type="text" name="nama_kompetensi"
                                    placeholder="Contoh: Asesor Kompetensi BNSP / Junior Web Dev"
                                    class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0b5a49] focus:outline-none">
                         </div>
@@ -447,7 +427,13 @@
                                 </span>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-sm font-bold text-slate-900">{{ $komp->nama_kompetensi }}</p>
+                                        @php
+                                            $bn = $komp->file_sertifikat ? basename($komp->file_sertifikat) : null;
+                                            $namaFile = $bn
+                                                ? (str_contains($bn, '__') ? substr(strstr($bn, '__'), 2) : $bn)
+                                                : $komp->nama_kompetensi;
+                                        @endphp
+                                        <p class="text-sm font-bold text-slate-900 break-all">{{ $namaFile }}</p>
                                         <span class="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-[#0b5a49]">
                                             Aktif
                                         </span>

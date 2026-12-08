@@ -137,11 +137,16 @@ class ProfilAsesorController extends Controller
             'email' => $validated['email'],
         ];
 
-        if (Schema::hasColumn('users', 'no_hp')) {
-            $userData['no_hp'] = $validated['no_hp'] ?? null;
+        // Kolom di tabel users bernama phone & address (nama lama no_hp & alamat tetap didukung).
+        foreach (['phone' => 'no_hp', 'no_hp' => 'no_hp'] as $kolom => $input) {
+            if (Schema::hasColumn('users', $kolom)) {
+                $userData[$kolom] = $validated[$input] ?? null;
+            }
         }
-        if (Schema::hasColumn('users', 'alamat')) {
-            $userData['alamat'] = $validated['alamat'] ?? null;
+        foreach (['address' => 'alamat', 'alamat' => 'alamat'] as $kolom => $input) {
+            if (Schema::hasColumn('users', $kolom)) {
+                $userData[$kolom] = $validated[$input] ?? null;
+            }
         }
 
         if ($request->hasFile('foto_profil')) {
@@ -243,7 +248,7 @@ class ProfilAsesorController extends Controller
     public function storeKompetensi(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'nama_kompetensi' => ['required', 'string', 'max:255'],
+            'nama_kompetensi' => ['nullable', 'string', 'max:255'],
             'penerbit' => ['nullable', 'string', 'max:255'],
             'no_id_sertifikat' => ['nullable', 'string', 'max:150'],
             'tanggal_terbit' => ['nullable', 'date'],
@@ -255,7 +260,17 @@ class ProfilAsesorController extends Controller
 
         $filePath = null;
         if ($request->hasFile('file_sertifikat')) {
-            $filePath = $request->file('file_sertifikat')->store('sertifikat-asesor', 'public');
+            $berkas = $request->file('file_sertifikat');
+            $asli = preg_replace('/[^A-Za-z0-9._ \-()]/', '_', $berkas->getClientOriginalName());
+            // Nama asli file dipertahankan setelah penanda "__" agar bisa ditampilkan apa adanya.
+            $filePath = $berkas->storeAs('sertifikat-asesor', uniqid() . '__' . $asli, 'public');
+            $validated['nama_kompetensi'] = trim((string) ($validated['nama_kompetensi'] ?? '')) !== ''
+                ? $validated['nama_kompetensi']
+                : $asli;
+        }
+
+        if (trim((string) ($validated['nama_kompetensi'] ?? '')) === '') {
+            return back()->withErrors(['file_sertifikat' => 'Pilih berkas sertifikat terlebih dahulu.'])->withInput();
         }
 
         KompetensiAsesor::create([

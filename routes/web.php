@@ -219,6 +219,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/daftar-asesi', [AsesiController::class, 'index'])
                 ->name('asesi.index');
 
+            Route::get('/daftar-asesi/export', [AsesiController::class, 'export'])
+                ->name('asesi.export');
+
 
             // Jadwal Asesmen
             Route::get('/jadwal', [AsesorJadwalAsesmenController::class, 'index'])
@@ -309,6 +312,9 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/skema/{kode}/sertifikat', [SkemaController::class, 'sertifikat'])
                 ->name('skema.sertifikat');
+
+            Route::get('/skema/{kode}/silabus', [SkemaController::class, 'silabus'])
+                ->name('skema.silabus');
 
 
             // Jadwal

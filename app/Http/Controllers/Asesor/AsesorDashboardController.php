@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalAsesmen;
 use App\Models\Penilaian;
 use App\Models\PesertaJadwal;
-use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -26,14 +25,20 @@ class AsesorDashboardController extends Controller
         $noReg = $profile?->no_registrasi_bnsp ?: 'Belum Terdaftar';
         $bidang = $profile?->instansi_asal ?: 'Lembaga Sertifikasi Profesi Sekolah';
 
-        $asesiAktif = User::where('role', 'asesi')->count();
+        $fotoProfil = $user?->foto_profil ? asset('storage/' . $user->foto_profil) : null;
 
+        // Hanya jadwal yang ditugaskan kepada asesor yang sedang login.
         $jadwalAsesorQuery = JadwalAsesmen::with(['skema', 'pesertaJadwal.penilaian', 'pesertaJadwal.pendaftaran'])
-            ->where(function ($q) use ($user) {
-                if ($user) {
-                    $q->where('asesor_id', $user->id)->orWhereNull('asesor_id');
-                }
-            });
+            ->where('asesor_id', $user?->id ?? 0);
+
+        // Asesi aktif = asesi unik (pendaftaran tidak dibatalkan) yang ditempatkan pada jadwal milik asesor ini.
+        $asesiAktif = PesertaJadwal::with('pendaftaran')
+            ->whereHas('jadwal', fn ($q) => $q->where('asesor_id', $user?->id ?? 0))
+            ->get()
+            ->filter(fn ($p) => $p->pendaftaran && $p->pendaftaran->status !== 'dibatalkan')
+            ->pluck('pendaftaran.asesi_id')
+            ->unique()
+            ->count();
 
         $jadwalHariIniRows = (clone $jadwalAsesorQuery)
             ->whereDate('tanggal', $todayStr)
@@ -44,11 +49,7 @@ class AsesorDashboardController extends Controller
         $sesiPagi = $jadwalHariIniRows->filter(fn ($j) => substr((string) $j->jam_mulai, 0, 5) < '12:00')->count();
         $sesiSiang = max(0, $jadwalHariIniCount - $sesiPagi);
 
-        $pesertaJadwalIds = PesertaJadwal::whereHas('jadwal', function ($q) use ($user) {
-            if ($user) {
-                $q->where('asesor_id', $user->id)->orWhereNull('asesor_id');
-            }
-        })->pluck('id');
+        $pesertaJadwalIds = PesertaJadwal::whereHas('jadwal', fn ($q) => $q->where('asesor_id', $user?->id ?? 0))->pluck('id');
 
         $penilaianRows = Penilaian::whereIn('peserta_jadwal_id', $pesertaJadwalIds)->get();
         $penilaianSelesai = $penilaianRows->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten'])->count();
@@ -57,7 +58,7 @@ class AsesorDashboardController extends Controller
 
         $ringkasan = [
             'asesi_aktif' => $asesiAktif,
-            'kenaikan_asesi' => 'Data aktif sistem LSP',
+            'kenaikan_asesi' => 'Asesi yang Anda tangani',
             'jadwal_hari_ini' => $jadwalHariIniCount,
             'rincian_jadwal' => "{$sesiPagi} Sesi Pagi • {$sesiSiang} Sesi Siang",
             'penilaian_selesai' => $penilaianSelesai,
@@ -123,12 +124,6 @@ class AsesorDashboardController extends Controller
             ->map(function (JadwalAsesmen $jd) use ($todayStr, $tz) {
                 $tgl = Carbon::parse($jd->tanggal, $tz);
                 $isToday = $jd->tanggal?->toDateString() === $todayStr;
-                $lokasiText = (string) ($jd->lokasi ?? 'TUK / Lab');
-                $isOnline = str_contains(mb_strtolower($lokasiText), 'meet')
-                    || str_contains(mb_strtolower($lokasiText), 'zoom')
-                    || str_contains(mb_strtolower($lokasiText), 'daring')
-                    || str_contains(mb_strtolower($lokasiText), 'online');
-
                 $jumlahPeserta = $jd->pesertaJadwal->count();
 
                 return [
@@ -138,8 +133,6 @@ class AsesorDashboardController extends Controller
                     'badge' => $isToday ? 'Siap Diuji' : 'Terjadwal',
                     'badge_type' => $isToday ? 'success' : 'warning',
                     'waktu' => substr((string) $jd->jam_mulai, 0, 5) . ' - ' . substr((string) $jd->jam_selesai, 0, 5) . ' WIB',
-                    'lokasi' => $lokasiText,
-                    'metode' => $isOnline ? 'online' : 'offline',
                     'jumlah_asesi' => $jumlahPeserta > 0 ? $jumlahPeserta : (int) ($jd->kuota ?? 0),
                 ];
             })
@@ -165,6 +158,7 @@ class AsesorDashboardController extends Controller
             'namaAsesor' => $namaAsesor,
             'noReg' => $noReg,
             'bidang' => $bidang,
+            'fotoProfil' => $fotoProfil,
             'tanggalHeader' => $now->locale('id')->translatedFormat('l, j M Y'),
             'ringkasan' => $ringkasan,
             'tahunTersedia' => $tahunTersedia,

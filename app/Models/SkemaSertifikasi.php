@@ -108,4 +108,13 @@ class SkemaSertifikasi extends Model
         return $this->hasMany(UnitKompetensi::class, 'skema_id')
             ->orderBy('urutan');
     }
+
+    /** Skema tempat asesor bertugas (via skema_asesor atau jadwal asesmen). */
+    public function scopeUntukAsesor($query, int $asesorId)
+    {
+        return $query->where(function ($q) use ($asesorId) {
+            $q->whereHas('asesor', fn ($a) => $a->where('users.id', $asesorId))
+                ->orWhereHas('jadwal', fn ($j) => $j->where('asesor_id', $asesorId)->orWhere('asesor_pendamping_id', $asesorId));
+        });
+    }
 }

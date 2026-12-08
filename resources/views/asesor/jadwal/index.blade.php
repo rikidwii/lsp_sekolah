@@ -501,7 +501,7 @@
                                                     <p class="truncate text-xs font-bold text-slate-800">{{ $a['nama'] }}</p>
                                                     <p class="truncate text-[10px] font-mono text-slate-400">NIS: {{ $a['nis'] }} • {{ $a['sekolah'] }}</p>
                                                 </div>
-                                                <a href="#" class="shrink-0 rounded-lg bg-[#0b6e56] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#08523f]">{{ $s['status'] === 'selesai' ? 'Lihat' : 'Nilai' }}</a>
+                                                <button type="button" data-buka="modal-{{ $s['id'] }}" class="shrink-0 cursor-pointer rounded-lg bg-[#0b6e56] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#08523f]">{{ $s['status'] === 'selesai' ? 'Lihat' : 'Nilai' }}</button>
                                             </div>
                                         @endforeach
                                     </div>
@@ -518,11 +518,11 @@
                     </div>
 
                     <div class="px-4 py-4 border-t border-slate-100 bg-slate-50/50 space-y-2.5">
-                        <a href="#" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b6e56] px-4 py-3 text-sm font-bold text-white hover:bg-[#08523f] shadow-[0_8px_18px_-8px_rgba(11,110,86,.65)] transition">
+                        <a href="{{ route('asesor.asesi.index') }}" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b6e56] px-4 py-3 text-sm font-bold text-white hover:bg-[#08523f] shadow-[0_8px_18px_-8px_rgba(11,110,86,.65)] transition">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/></svg>
                             Buka Penilaian Asesi
                         </a>
-                        <a href="#" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
+                        <a href="{{ route('asesor.riwayat.index') }}" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">
                             <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                             Lihat Riwayat Penilaian
                         </a>
@@ -560,7 +560,9 @@
             root.querySelectorAll('[data-tutup]').forEach(function (b) {
                 b.addEventListener('click', function () { pilih(null); });
             });
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pilih(null); });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !document.querySelector('[data-modal]:not([hidden])')) pilih(null);
+            });
 
             pilih(root.getAttribute('data-awal') || null);
         })();
@@ -571,7 +573,7 @@
     @php $sesiUntukModal = $tampilan === 'kalender' ? $sesiPerTanggal->collapse() : $paginator->getCollection(); @endphp
     @foreach ($sesiUntukModal as $s)
         @if (true)
-            @php $bisaDinilai = $tampilan === 'daftar' && $s['status'] === 'berlangsung'; @endphp
+            @php $bisaDinilai = $s['status'] === 'berlangsung'; @endphp
 
             <div id="modal-{{ $s['id'] }}" data-modal hidden class="fixed inset-0 z-[100] flex items-center justify-center p-4"
                  role="dialog" aria-modal="true" aria-labelledby="judul-{{ $s['id'] }}">
@@ -582,7 +584,7 @@
                     <div class="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 hari-ini-head">
                         <div class="flex items-start justify-between gap-4">
                             <div class="min-w-0">
-                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#0d7a5f]">{{ $tampilan === 'kalender' ? 'Daftar Asesi' : 'Mulai Penilaian' }}</p>
+                                <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#0d7a5f]">Mulai Penilaian</p>
                                 <h3 id="judul-{{ $s['id'] }}" class="mt-1 text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">{{ $s['skema'] }}</h3>
                                 <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                                     <span class="inline-flex items-center rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold font-mono text-slate-600">{{ $s['kode'] }}</span>
@@ -602,7 +604,7 @@
                     @unless ($bisaDinilai)
                         <div class="mx-5 sm:mx-6 mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-700">
                             <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01"/></svg>
-                            <span>Asesmen ini terjadwal pada <strong>{{ $s['tanggal']->locale('id')->translatedFormat('l, j F Y') }}</strong> pukul <strong>{{ $s['mulai'] }} WIB</strong>. {{ $tampilan === 'kalender' ? 'Penilaian dilakukan dari halaman Daftar.' : 'Penilaian baru dapat dilakukan saat sesi sedang berjalan.' }}</span>
+                            <span>Asesmen ini terjadwal pada <strong>{{ $s['tanggal']->locale('id')->translatedFormat('l, j F Y') }}</strong> pukul <strong>{{ $s['mulai'] }} WIB</strong>. Penilaian baru dapat dilakukan saat sesi sedang berjalan.</span>
                         </div>
                     @endunless
 

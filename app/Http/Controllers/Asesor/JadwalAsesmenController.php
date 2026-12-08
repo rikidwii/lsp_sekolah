@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalAsesmen;
 use App\Models\PesertaJadwal;
 use App\Models\SkemaSertifikasi;
+use App\Support\SimpleXlsx;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -72,13 +74,17 @@ class JadwalAsesmenController extends Controller
             'skema'   => $g->pluck('skema')->unique()->count(),
         ]);
 
+        $asesorId = $request->user()?->id;
+
         return view('asesor.jadwal.index', $data + [
             'filter'      => [
                 'q'      => (string) $request->query('q', ''),
                 'skema'  => (string) $request->query('skema', ''),
                 'status' => (string) $request->query('status', ''),
             ],
-            'daftarSkema' => SkemaSertifikasi::orderBy('nama_skema')->pluck('nama_skema')->values(),
+            'daftarSkema' => $asesorId
+                ? SkemaSertifikasi::untukAsesor($asesorId)->orderBy('nama_skema')->pluck('nama_skema')->values()
+                : collect(),
             'opsiStatus'  => [
                 'berlangsung' => 'Sedang Berjalan',
                 'terjadwal'   => 'Terjadwal',
@@ -90,7 +96,7 @@ class JadwalAsesmenController extends Controller
         ]);
     }
 
-    public function export(Request $request)
+    public function export(Request $request): Response
     {
         $sekarang = CarbonImmutable::now(self::TZ);
         $bulan    = $this->parseBulan($request->query('bulan'), $sekarang->startOfDay());
@@ -99,29 +105,30 @@ class JadwalAsesmenController extends Controller
             $this->saring($this->sesiBulan($bulan, $sekarang, $request->user()?->id), $request)
         );
 
-        $namaFile = 'jadwal-asesmen-' . $bulan->format('Y-m') . '.csv';
+        $rows = $sesi->map(fn (array $s) => [
+            $s['tanggal']->locale('id')->translatedFormat('d F Y'),
+            (string) $s['sesi_ke'],
+            $s['mulai'] ? $s['mulai'] . ' WIB' : '-',
+            $s['skema'],
+            $s['kode'],
+            $s['bidang'],
+            (string) $s['jumlah_asesi'],
+            $s['status_label'],
+        ]);
 
-        return response()->streamDownload(function () use ($sesi) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+        $xlsx = SimpleXlsx::build(
+            ['Tanggal', 'Sesi', 'Waktu Mulai', 'Skema', 'Kode', 'Bidang Keahlian', 'Jumlah Asesi', 'Status'],
+            $rows,
+            'Jadwal Asesmen'
+        );
 
-            fputcsv($out, ['Tanggal', 'Sesi', 'Waktu Mulai', 'Skema', 'Kode', 'Bidang Keahlian', 'Jumlah Asesi', 'Status']);
+        $namaFile = 'jadwal-asesmen-' . $bulan->format('Y-m') . '.xlsx';
 
-            foreach ($sesi as $s) {
-                fputcsv($out, [
-                    $s['tanggal_key'],
-                    $s['sesi_ke'],
-                    $s['mulai'],
-                    $s['skema'],
-                    $s['kode'],
-                    $s['bidang'],
-                    $s['jumlah_asesi'],
-                    $s['status_label'],
-                ]);
-            }
-
-            fclose($out);
-        }, $namaFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response($xlsx, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $namaFile . '"',
+            'Cache-Control' => 'max-age=0',
+        ]);
     }
 
     private function presensi(string $idSesi)

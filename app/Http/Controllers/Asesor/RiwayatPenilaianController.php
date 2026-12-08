@@ -7,6 +7,7 @@ use App\Models\Penilaian;
 use App\Models\SkemaSertifikasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -14,6 +15,29 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RiwayatPenilaianController extends Controller
 {
+    /** Daftar skema (id) yang menjadi tugas asesor yang login. */
+    private function skemaIdsAsesor(): array
+    {
+        $uid = Auth::id() ?? 0;
+
+        $dariJadwal = DB::table('jadwal_asesmen')->where('asesor_id', $uid)->pluck('skema_id');
+        $dariNilai = DB::table('penilaian')
+            ->join('peserta_jadwal', 'peserta_jadwal.id', '=', 'penilaian.peserta_jadwal_id')
+            ->join('pendaftaran', 'pendaftaran.id', '=', 'peserta_jadwal.pendaftaran_id')
+            ->where('penilaian.asesor_id', $uid)
+            ->pluck('pendaftaran.skema_id');
+
+        return $dariJadwal->merge($dariNilai)->filter()->unique()->values()->all();
+    }
+
+    /** Bungkus agar Excel tidak memotong NIS/NISN panjang atau menampilkan ### pada tanggal. */
+    private function teks(?string $v): string
+    {
+        $v = (string) $v;
+
+        return $v === '' || $v === '-' ? '-' : '="' . str_replace('"', '""', $v) . '"';
+    }
+
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
@@ -32,7 +56,8 @@ class RiwayatPenilaianController extends Controller
             'pesertaJadwal.pendaftaran.skema',
             'pesertaJadwal.jadwal',
             'detailUnit.unitKompetensi',
-        ])->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten']);
+        ])->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten'])
+            ->where('asesor_id', Auth::id() ?? 0);
 
         if ($q !== '') {
             $baseQuery->whereHas('pesertaJadwal.pendaftaran.asesi', function ($u) use ($q) {
@@ -127,7 +152,7 @@ class RiwayatPenilaianController extends Controller
             ];
         });
 
-        $skemaList = SkemaSertifikasi::orderBy('nama_skema')->pluck('nama_skema')->all();
+        $skemaList = SkemaSertifikasi::whereIn('id', $this->skemaIdsAsesor())->orderBy('nama_skema')->pluck('nama_skema')->all();
 
         return view('asesor.riwayat.index', [
             'title' => 'Riwayat Penilaian',
@@ -166,6 +191,7 @@ class RiwayatPenilaianController extends Controller
             'pesertaJadwal.jadwal',
         ])
             ->whereIn('status_kelulusan', ['kompeten', 'belum_kompeten'])
+            ->where('asesor_id', Auth::id() ?? 0)
             ->when($status !== 'semua', fn ($query) => $query->where('status_kelulusan', $status))
             ->when($q !== '', function ($query) use ($q) {
                 $query->whereHas('pesertaJadwal.pendaftaran.asesi', function ($u) use ($q) {
@@ -201,10 +227,10 @@ class RiwayatPenilaianController extends Controller
                 $profile = $asesi?->asesiProfile;
                 fputcsv($out, [
                     $asesi?->name ?? '-',
-                    $profile?->nis_nisn ?? '-',
+                    $this->teks($profile?->nis_nisn),
                     collect([$profile?->asal_sekolah, $profile?->kelas_jurusan])->filter()->implode(' - ') ?: '-',
                     $pendaftaran?->skema?->nama_skema ?? '-',
-                    $pn->tanggal_penilaian ? Carbon::parse($pn->tanggal_penilaian)->format('Y-m-d') : '-',
+                    $this->teks($pn->tanggal_penilaian ? Carbon::parse($pn->tanggal_penilaian)->format('d/m/Y') : '-'),
                     $pn->skor_ujian_teori ?? '-',
                     $pn->skor_ujian_praktik ?? '-',
                     $pn->status_kelulusan === 'kompeten' ? 'Kompeten' : 'Belum Kompeten',

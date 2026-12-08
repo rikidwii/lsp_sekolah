@@ -362,8 +362,9 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <label class="flex items-start gap-3 rounded-2xl border p-4 cursor-pointer transition-all {{ $rekomendasiVal === 'kompeten' ? 'border-[#0b5a49] bg-emerald-50/40 ring-2 ring-emerald-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5" data-rekomendasi-group>
+                <label data-rekomendasi-card="kompeten"
+                       class="flex items-start gap-3 rounded-2xl border-2 p-4 cursor-pointer transition-all active:bg-emerald-200/70 active:border-emerald-700 {{ $rekomendasiVal === 'kompeten' ? 'border-[#0b5a49] bg-emerald-100/90 ring-4 ring-emerald-200/80 shadow-xs' : 'border-emerald-400 bg-white hover:border-emerald-600 hover:bg-emerald-50/80' }}">
                     <input type="radio" name="rekomendasi" value="kompeten" @checked($rekomendasiVal === 'kompeten')
                            class="mt-1 accent-[#0b5a49]">
                     <div>
@@ -374,11 +375,12 @@
                     </div>
                 </label>
 
-                <label class="flex items-start gap-3 rounded-2xl border p-4 cursor-pointer transition-all {{ $rekomendasiVal === 'belum_kompeten' ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+                <label data-rekomendasi-card="belum_kompeten"
+                       class="flex items-start gap-3 rounded-2xl border-2 p-4 cursor-pointer transition-all active:bg-orange-200/70 active:border-orange-700 {{ $rekomendasiVal === 'belum_kompeten' ? 'border-orange-600 bg-orange-100/90 ring-4 ring-orange-200/80 shadow-xs' : 'border-orange-400 bg-white hover:border-orange-500 hover:bg-orange-50/80' }}">
                     <input type="radio" name="rekomendasi" value="belum_kompeten" @checked($rekomendasiVal === 'belum_kompeten')
-                           class="mt-1 accent-amber-600">
+                           class="mt-1 accent-orange-600">
                     <div>
-                        <span class="text-sm font-bold text-slate-800">Belum Kompeten (BK)</span>
+                        <span class="text-sm font-bold text-orange-700">Belum Kompeten (BK)</span>
                         <p class="mt-0.5 text-xs text-slate-600">
                             Terdapat satu atau lebih elemen KUK yang belum memenuhi standar unjuk kerja.
                         </p>
@@ -493,6 +495,32 @@
             }
         });
     });
+
+    const rekGroup = root.querySelector('[data-rekomendasi-group]');
+    if (rekGroup) {
+        const rekBase = 'flex items-start gap-3 rounded-2xl border-2 p-4 cursor-pointer transition-all ';
+        const rekStyle = {
+            kompeten: {
+                active: 'active:bg-emerald-200/70 active:border-emerald-700 border-[#0b5a49] bg-emerald-100/90 ring-4 ring-emerald-200/80 shadow-xs',
+                idle: 'active:bg-emerald-200/70 active:border-emerald-700 border-emerald-400 bg-white hover:border-emerald-600 hover:bg-emerald-50/80',
+            },
+            belum_kompeten: {
+                active: 'active:bg-orange-200/70 active:border-orange-700 border-orange-600 bg-orange-100/90 ring-4 ring-orange-200/80 shadow-xs',
+                idle: 'active:bg-orange-200/70 active:border-orange-700 border-orange-400 bg-white hover:border-orange-500 hover:bg-orange-50/80',
+            },
+        };
+        const paintRekomendasi = () => {
+            const checkedVal = rekGroup.querySelector('input[name="rekomendasi"]:checked')?.value || '';
+            rekGroup.querySelectorAll('[data-rekomendasi-card]').forEach((card) => {
+                const key = card.dataset.rekomendasiCard;
+                if (!rekStyle[key]) return;
+                card.className = rekBase + (checkedVal === key ? rekStyle[key].active : rekStyle[key].idle);
+            });
+        };
+        rekGroup.querySelectorAll('input[name="rekomendasi"]').forEach((r) => {
+            r.addEventListener('change', paintRekomendasi);
+        });
+    }
 })();
 </script>
 </x-layouts.app>                                                        

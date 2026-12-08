@@ -119,7 +119,7 @@ class HasilController extends Controller
             $nilai  = $p->pesertaJadwal->penilaian;
             $jadwal = $p->pesertaJadwal->jadwal;
             $ok     = $nilai->status_kelulusan === 'kompeten';
-            $tipe   = $p->skema->tipe ?? 'Klaster';
+            $tipe   = ['klaster' => 'Klaster', 'okupasi' => 'Okupasi', 'kkni' => 'KKNI'][strtolower((string) ($p->skema->jenis_skema ?? 'klaster'))] ?? 'Klaster';
             $teori  = (float) $nilai->skor_ujian_teori;
             $praktik = (float) $nilai->skor_ujian_praktik;
             $sert   = $ok ? TahapPendaftaran::sertifikatTerbit($p) : null;
@@ -136,7 +136,7 @@ class HasilController extends Controller
 
                 return (object) [
                     'no' => $i + 1, 'kode' => $u->kode_unit, 'judul' => $u->judul_unit,
-                    'kriteria' => $u->kriteria_penilaian, 'hasil' => $hasilUnit,
+                    'kriteria' => $u->standar_rujukan, 'hasil' => $hasilUnit,
                     'catatan' => $d?->catatan, 'bukti' => $d?->bukti_file ? basename($d->bukti_file) : null,
                 ];
             });

@@ -42,7 +42,7 @@ class JadwalController extends Controller
                 return (object) [
                     'tanggal'       => $jd->tanggal,                                   // Carbon
                     'waktu_mulai'   => substr((string) $jd->jam_mulai, 0, 5),         // "08:00" (hanya jam mulai)
-                    'jenis'         => $p->skema->tipe ?? 'Klaster',                   // Klaster | Okupasi | KKNI
+                    'jenis'         => ['klaster' => 'Klaster', 'okupasi' => 'Okupasi', 'kkni' => 'KKNI'][strtolower((string) ($p->skema->jenis_skema ?? 'klaster'))] ?? 'Klaster',                   // Klaster | Okupasi | KKNI
                     'judul'         => $p->skema->nama_skema,
                     'bidang'        => $p->skema->kategori,
                     'asesor'        => $jd->asesor?->name ?? 'Akan ditetapkan',

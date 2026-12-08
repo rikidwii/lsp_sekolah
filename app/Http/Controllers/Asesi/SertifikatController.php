@@ -34,7 +34,7 @@ class SertifikatController extends Controller
                 'id'             => $s->id,
                 'kode'           => $s->skema->kode_skema,
                 'nama'           => $s->skema->nama_skema,
-                'jenis'          => $s->skema->tipe ?? 'Klaster',
+                'jenis'          => ['klaster' => 'Klaster', 'okupasi' => 'Okupasi', 'kkni' => 'KKNI'][strtolower((string) ($s->skema->jenis_skema ?? 'klaster'))] ?? 'Klaster',
                 'nomor'          => $s->nomor_sertifikat,
                 'nama_pemilik'   => $user->name,
                 'tanggal_terbit' => $s->tanggal_terbit,
